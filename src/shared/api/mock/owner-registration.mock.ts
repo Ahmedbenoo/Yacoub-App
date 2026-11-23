@@ -27,7 +27,7 @@ export const ownerRegistrationMock = {
       lastName: data.lastName,
       phone: data.phone,
       password: data.password,
-      practices: data.practices,
+      practices: Boolean(data.practices),
     });
 
     const clinic = createOwnedPlace({

@@ -16,12 +16,58 @@ const now = new Date().toISOString();
 const nurseProfiles: NurseProfile[] = [
   {
     userId: 'user-nurse-001',
-    email: 'nurse@clinsync.com',
-    phone: '+201000000202',
+    email: 'nurse@clinic.com',
     firstName: 'منى',
     lastName: 'حسن',
     proof: 'كارنيه نقابة التمريض 45821',
     verification: NurseVerification.APPROVED,
+    rating: 4.9,
+    reviewCount: 86,
+    yearsExperience: 11,
+    bio: 'تمريض منزلي موثّق للحقن والغيار والمتابعة.',
+    gender: 'female',
+    createdAt: now,
+  },
+  {
+    userId: 'user-nurse-003',
+    email: 'nurse-sara@clinic.com',
+    firstName: 'سارة',
+    lastName: 'فؤاد',
+    proof: 'seed',
+    verification: NurseVerification.APPROVED,
+    rating: 4.9,
+    reviewCount: 74,
+    yearsExperience: 9,
+    bio: 'تمريض منزلي للعناية بالمسنين والأطفال.',
+    gender: 'female',
+    createdAt: now,
+  },
+  {
+    userId: 'user-nurse-004',
+    email: 'nurse-ahmed@clinic.com',
+    firstName: 'أحمد',
+    lastName: 'ناصر',
+    proof: 'seed',
+    verification: NurseVerification.APPROVED,
+    rating: 4.7,
+    reviewCount: 51,
+    yearsExperience: 8,
+    bio: 'تمريض منزلي للمحاليل وسحب العينات.',
+    gender: 'male',
+    createdAt: now,
+  },
+  {
+    userId: 'user-nurse-005',
+    email: 'nurse-laila@clinic.com',
+    firstName: 'ليلى',
+    lastName: 'عمر',
+    proof: 'seed',
+    verification: NurseVerification.APPROVED,
+    rating: 4.5,
+    reviewCount: 33,
+    yearsExperience: 6,
+    bio: 'تمريض منزلي للغيار والعلامات الحيوية.',
+    gender: 'female',
     createdAt: now,
   },
   {
@@ -144,6 +190,12 @@ export const mockNursingService = {
       priceMin: quote.priceMin,
       priceMax: quote.priceMax,
       patientNotified: false,
+      preferredNurseUserId: input.preferredNurseUserId,
+      preferredNurseName: input.preferredNurseUserId
+        ? nurseProfiles.find((nurse) => nurse.userId === input.preferredNurseUserId)
+          ? `${nurseProfiles.find((nurse) => nurse.userId === input.preferredNurseUserId)!.firstName} ${nurseProfiles.find((nurse) => nurse.userId === input.preferredNurseUserId)!.lastName}`
+          : undefined
+        : undefined,
       createdAt: timestamp,
       updatedAt: timestamp,
     };
@@ -242,6 +294,24 @@ export const mockNursingService = {
     }
     request.status = HomeNursingStatus.COMPLETED;
     return touch(request);
+  },
+
+  async suggestions(id: string) {
+    await sleep(200);
+    const request = requests.find((item) => item.id === id);
+    const approved = nurseProfiles.filter((nurse) => nurse.verification === NurseVerification.APPROVED);
+    const pool = approved.map((nurse) => ({
+      id: nurse.userId,
+      name: `${nurse.firstName} ${nurse.lastName}`,
+      rating: nurse.rating ?? 4.5,
+      available: true,
+    }));
+    const preferred = pool.find((item) => item.id === request?.preferredNurseUserId);
+    const sameRating = pool.filter((item) => preferred && item.id !== preferred.id && item.rating === preferred.rating);
+    const lowerRating = pool
+      .filter((item) => preferred && item.rating < preferred.rating && item.rating >= preferred.rating - 0.3)
+      .sort((left, right) => right.rating - left.rating);
+    return { preferred, sameRating, lowerRating };
   },
 
   async listNurses(): Promise<NurseProfile[]> {

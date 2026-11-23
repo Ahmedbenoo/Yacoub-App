@@ -1,5 +1,12 @@
 import type { Clinic } from '@/shared/types/models';
 
+/** Marker the live API already accepts via replacePhotoUrl until removePhotoIndex is deployed. */
+export const DELETED_CLINIC_PHOTO = 'https://clinify.local/deleted-photo';
+
+export function visibleClinicPhotos(urls?: string[]): string[] {
+  return (urls ?? []).filter((url) => url && !url.includes('clinify.local/deleted-photo'));
+}
+
 function localized(locale: string, arabic: string | undefined, fallback: string): string {
   return locale === 'ar' && arabic ? arabic : fallback;
 }

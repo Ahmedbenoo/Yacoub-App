@@ -1,6 +1,7 @@
 import { sleep } from '@/shared/lib/utils';
 import { HomeVisitStatus } from '@/shared/types/enums';
 import type { AcceptHomeVisitPayload, CreateHomeVisitPayload, HomeVisitRequest } from '@/shared/types/models/home-visit';
+import type { StaffSuggestion } from '@/shared/types/models/nursing';
 
 import { getMockDoctorById } from './doctors.mock';
 
@@ -37,13 +38,13 @@ export const mockHomeVisitService = {
 
   async listForDoctor(doctorId: string): Promise<HomeVisitRequest[]> {
     await sleep(300);
-    const doctor = getMockDoctorById(doctorId);
-    if (!doctor) return [];
     return requests
       .filter(
         (request) =>
-          request.specialty === doctor.specialty &&
-          (request.status === HomeVisitStatus.REQUESTED || request.doctorId === doctorId),
+          request.doctorId === doctorId &&
+          (request.status === HomeVisitStatus.ASSIGNED ||
+            request.status === HomeVisitStatus.ACCEPTED ||
+            request.status === HomeVisitStatus.COMPLETED),
       )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   },
@@ -67,6 +68,12 @@ export const mockHomeVisitService = {
       address: input.address.trim(),
       scheduledAt: input.scheduledAt,
       notes: input.notes?.trim() || undefined,
+      preferredDoctorId: input.preferredDoctorId,
+      preferredDoctorName: input.preferredDoctorId
+        ? getMockDoctorById(input.preferredDoctorId)
+          ? `${getMockDoctorById(input.preferredDoctorId)!.firstName} ${getMockDoctorById(input.preferredDoctorId)!.lastName}`
+          : undefined
+        : undefined,
       status: HomeVisitStatus.REQUESTED,
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -75,11 +82,42 @@ export const mockHomeVisitService = {
     return request;
   },
 
+  async suggestions(id: string) {
+    await sleep(200);
+    const request = requests.find((item) => item.id === id);
+    const preferredDoctor = request?.preferredDoctorId ? getMockDoctorById(request.preferredDoctorId) : undefined;
+    const preferred = preferredDoctor
+      ? {
+          id: preferredDoctor.id,
+          name: `${preferredDoctor.firstName} ${preferredDoctor.lastName}`,
+          rating: preferredDoctor.rating,
+          available: true,
+        }
+      : undefined;
+    return { preferred, sameRating: [] as StaffSuggestion[], lowerRating: [] as StaffSuggestion[] };
+  },
+
+  async confirm(id: string, doctorId?: string) {
+    return this.assign(id, doctorId || requests.find((item) => item.id === id)?.preferredDoctorId || '');
+  },
+
+  async assign(id: string, doctorId: string) {
+    await sleep(300);
+    const request = requests.find((item) => item.id === id);
+    if (!request) throw { code: 'NOT_FOUND', message: 'Request was not found' };
+    const doctor = getMockDoctorById(doctorId);
+    if (!doctor) throw { code: 'DOCTOR_NOT_FOUND', message: 'Choose a home-visit doctor' };
+    request.status = HomeVisitStatus.ASSIGNED;
+    request.doctorId = doctorId;
+    request.doctorName = `${doctor.firstName} ${doctor.lastName}`;
+    return touch(request);
+  },
+
   async accept(id: string, input: AcceptHomeVisitPayload): Promise<HomeVisitRequest> {
     await sleep(400);
     const request = requests.find((item) => item.id === id);
     if (!request) throw { code: 'NOT_FOUND', message: 'Request was not found' };
-    if (request.status !== HomeVisitStatus.REQUESTED) {
+    if (request.status !== HomeVisitStatus.ASSIGNED && request.status !== HomeVisitStatus.REQUESTED) {
       throw { code: 'INVALID_STATE', message: 'Request is no longer open' };
     }
     const doctor = getMockDoctorById(input.doctorId);

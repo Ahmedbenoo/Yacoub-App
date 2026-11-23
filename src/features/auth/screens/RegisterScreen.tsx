@@ -14,7 +14,6 @@ import { SegmentedControl } from '@/shared/components/ui/SegmentedControl';
 import { Card } from '@/shared/components/ui/Card';
 import { Text } from '@/shared/components/ui/Text';
 import { FormInput } from '@/shared/components/form/FormInput';
-import { Logo } from '@/shared/components/brand/Logo';
 import { useHomeVisitSpecialtyOptions } from '@/features/admin/hooks';
 import { FormSelect } from '@/shared/components/form/FormSelect';
 import {
@@ -26,16 +25,26 @@ import {
   type RegisterDoctorFormData,
 } from '@/features/auth/schemas/auth.schemas';
 
-type AccountKind = 'doctor' | 'clinic' | 'center' | 'patient' | 'nurse';
+type AccountKind = 'doctor' | 'clinic' | 'center' | 'lab' | 'radiology' | 'patient' | 'nurse';
 type RegisterStep = 'choose' | 'doctor' | 'patient';
 
 const ACCOUNT_KINDS: { kind: AccountKind; icon: string }[] = [
-  { kind: 'doctor', icon: '🩺' },
-  { kind: 'clinic', icon: '🏥' },
-  { kind: 'center', icon: '🏢' },
   { kind: 'patient', icon: '👤' },
+  { kind: 'center', icon: '🏢' },
+  { kind: 'clinic', icon: '🏥' },
+  { kind: 'doctor', icon: '🩺' },
+  { kind: 'lab', icon: '🧪' },
+  { kind: 'radiology', icon: '📡' },
   { kind: 'nurse', icon: '💉' },
 ];
+
+function goBackOrLogin() {
+  if (router.canGoBack()) {
+    router.back();
+    return;
+  }
+  router.replace('/(auth)/login' as never);
+}
 
 export function RegisterScreen() {
   useGuestGuard();
@@ -53,11 +62,11 @@ export function RegisterScreen() {
       setPatientPhase('details');
       return;
     }
-    if (router.canGoBack()) router.back();
+    goBackOrLogin();
   };
 
   const handleKind = (kind: AccountKind) => {
-    if (kind === 'clinic' || kind === 'center') {
+    if (kind === 'clinic' || kind === 'center' || kind === 'lab' || kind === 'radiology') {
       router.push(`/(auth)/register-clinic?kind=${kind}` as never);
       return;
     }
@@ -84,13 +93,9 @@ export function RegisterScreen() {
 
   return (
     <Screen scroll>
-      <Header showBack onBack={handleBack} />
+      <Header showBack onBack={handleBack} title={title} titleVariant="titleLg" />
       <View className="pb-8">
-        <View className="mb-8 items-center">
-          <Logo size="md" className="mb-4" />
-          <Text variant="titleLg" className="mb-2 text-center">
-            {title}
-          </Text>
+        <View className="mb-3 items-center">
           <Text variant="body" muted className="text-center">
             {subtitle}
           </Text>
@@ -321,4 +326,3 @@ function PatientRegisterForm({
     </View>
   );
 }
-

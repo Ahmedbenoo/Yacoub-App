@@ -10,6 +10,7 @@ import { Spinner } from '@/shared/components/feedback/Spinner';
 import { Header } from '@/shared/components/layout/Header';
 import { Screen } from '@/shared/components/layout/Screen';
 import { Button } from '@/shared/components/ui/Button';
+import { getPatientSearchHref } from '@/shared/navigation/routes';
 import { useAuthStore } from '@/shared/stores';
 
 export function PatientHomeVisitListScreen() {
@@ -22,7 +23,11 @@ export function PatientHomeVisitListScreen() {
     <Screen scroll className="px-5">
       <Header showBack title={t('myRequests')} />
       <View className="gap-4 py-4">
-        <Button title={t('requestAction')} onPress={() => router.push('/(patient)/home-visit/new' as never)} fullWidth />
+        <Button
+          title={t('requestAction')}
+          onPress={() => router.push(getPatientSearchHref({ tab: 'doctors' }))}
+          fullWidth
+        />
         {isLoading ? <Spinner /> : null}
         {!isLoading && (data?.length ?? 0) === 0 ? (
           <EmptyState title={t('emptyTitle')} description={t('emptyDescription')} />

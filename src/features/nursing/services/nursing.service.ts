@@ -9,6 +9,7 @@ import type {
   CreateHomeNursingRequestPayload,
   HomeNursingRequest,
   NurseProfile,
+  StaffSuggestionSet,
 } from '@/shared/types/models/nursing';
 
 function usesRealSession(): boolean {
@@ -88,6 +89,12 @@ export const nursingService = {
   listNurses: async (): Promise<NurseProfile[]> => {
     if (!usesRealSession()) return mockNursingService.listNurses();
     const response = await apiClient.get<ApiResponse<NurseProfile[]>>(endpoints.nursing.nurses);
+    return response.data.data;
+  },
+
+  suggestions: async (id: string): Promise<StaffSuggestionSet> => {
+    if (!usesRealSession()) return mockNursingService.suggestions(id);
+    const response = await apiClient.get<ApiResponse<StaffSuggestionSet>>(endpoints.nursing.suggestions(id));
     return response.data.data;
   },
 

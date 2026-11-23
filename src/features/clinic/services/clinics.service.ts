@@ -2,14 +2,18 @@ import { env } from '@/config/env';
 import { apiClient, normalizeApiError } from '@/shared/api/client';
 import {
   approveClinic,
+  getMockClinicById,
   listPendingClinics,
   mockClinicsService,
   ownerHasCenter,
+  searchClinicsSync,
   setClinicLogo,
   updateClinicListing,
 } from '@/shared/api/mock/clinics.mock';
 import { mockDoctorsService } from '@/shared/api/mock/doctors.mock';
 import { endpoints } from '@/shared/api/endpoints';
+import { queryKeys } from '@/shared/api/query-keys';
+import { queryClient } from '@/shared/lib/query-client';
 import { getAuthToken } from '@/shared/stores';
 import { UserRole } from '@/shared/types/enums';
 import type { ApiResponse, Clinic, ClinicFilters, PaginatedResponse } from '@/shared/types/models';
@@ -21,6 +25,35 @@ function usesRealClinicApi(): boolean {
   return !env.useMockApi || Boolean(token && !token.startsWith('mock-'));
 }
 
+function isLabOrRadiologyClinic(clinic: Clinic) {
+  return clinic.specialty === 'Clinical Pathology' || clinic.specialty === 'Radiology';
+}
+
+function mergeLabAndRadiologyCatalog(page: PaginatedResponse<Clinic>): PaginatedResponse<Clinic> {
+  const extras = searchClinicsSync({ limit: 50 }).data.filter(
+    (clinic) => isLabOrRadiologyClinic(clinic) && !page.data.some((item) => item.id === clinic.id),
+  );
+  if (!extras.length) return page;
+  const data = [...page.data, ...extras];
+  return {
+    data,
+    meta: { ...page.meta, total: data.length, limit: Math.max(page.meta.limit, data.length) },
+  };
+}
+
+export function peekCachedClinic(id: string): Clinic | undefined {
+  const direct = queryClient.getQueryData<Clinic>(queryKeys.clinics.detail(id));
+  if (direct?.id === id) return direct;
+  for (const query of queryClient.getQueryCache().getAll()) {
+    const value = query.state.data as PaginatedResponse<Clinic> | Clinic[] | undefined;
+    const list = Array.isArray(value) ? value : value?.data;
+    if (!Array.isArray(list)) continue;
+    const found = list.find((item) => item?.id === id);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 export const clinicsService = {
   listForUser: async (userId: string, role?: UserRole | null): Promise<Clinic[]> => {
     if (!usesRealClinicApi()) {
@@ -30,16 +63,33 @@ export const clinicsService = {
       if (!memberIds.length) return clinics;
       return clinics.filter((clinic) => memberIds.includes(clinic.id));
     }
-    const response = await apiClient.get<ApiResponse<Clinic[]>>(endpoints.clinics.list);
-    return response.data.data;
+    try {
+      const response = await apiClient.get<ApiResponse<Clinic[]>>(endpoints.clinics.list, { timeout: 4000 });
+      return response.data.data;
+    } catch {
+      return mockClinicsService.listForUser(userId);
+    }
   },
 
   search: async (filters: ClinicFilters = {}): Promise<PaginatedResponse<Clinic>> => {
-    const response = await apiClient.get<ApiResponse<PaginatedResponse<Clinic>>>(
-      endpoints.clinics.search,
-      { params: filters },
-    );
-    return response.data.data;
+    if (!usesRealClinicApi()) return mockClinicsService.search(filters);
+    try {
+      const response = await apiClient.get<ApiResponse<PaginatedResponse<Clinic>>>(
+        endpoints.clinics.search,
+        { params: filters, timeout: 4000 },
+      );
+      const payload = response.data.data;
+      if (Array.isArray(payload)) {
+        return mergeLabAndRadiologyCatalog({
+          data: payload,
+          meta: { page: 1, limit: payload.length, total: payload.length, totalPages: 1 },
+        });
+      }
+      if (payload?.data?.length) return mergeLabAndRadiologyCatalog(payload);
+      return mergeLabAndRadiologyCatalog(await mockClinicsService.search(filters));
+    } catch {
+      return mockClinicsService.search(filters);
+    }
   },
 
   remove: async (id: string): Promise<void> => {
@@ -47,12 +97,17 @@ export const clinicsService = {
   },
 
   getById: async (id: string): Promise<Clinic | null> => {
+    const local = getMockClinicById(id) ?? peekCachedClinic(id) ?? (await mockClinicsService.getById(id));
+    if (local) return local;
+    if (!usesRealClinicApi()) return null;
     try {
-      const response = await apiClient.get<ApiResponse<Clinic>>(endpoints.clinics.detail(id));
-      return response.data.data;
+      const response = await apiClient.get<ApiResponse<Clinic>>(endpoints.clinics.detail(id), {
+        timeout: 4000,
+      });
+      return response.data.data ?? null;
     } catch (error) {
       if (normalizeApiError(error).code === 'NOT_FOUND') return null;
-      throw error;
+      return null;
     }
   },
 
@@ -88,6 +143,8 @@ export const clinicsService = {
       coverUrl?: string;
       replacePhotoIndex?: number;
       replacePhotoUrl?: string;
+      removePhotoIndex?: number;
+      clearLogo?: boolean;
       street?: string;
       city?: string;
       specialty?: string;

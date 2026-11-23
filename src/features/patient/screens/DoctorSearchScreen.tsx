@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { getClinicAddressLine, getClinicName, getClinicStreet } from '@/features/clinic/lib/formatters';
+import { searchClinicsSync } from '@/shared/api/mock/clinics.mock';
 import { ClinicList } from '@/features/patient/components/ClinicList';
 import { DoctorList } from '@/features/patient/components/DoctorList';
 import { SpecialtyShortcuts } from '@/features/patient/components/SpecialtyShortcuts';
@@ -97,7 +98,8 @@ export function DoctorSearchScreen() {
     );
   }, [catalogSpecialties, mode, specialty]);
   const clinicsQuery = useClinicsSearchQuery({
-    search: mode === 'clinics' ? undefined : search,
+    search: search.trim() || undefined,
+    limit: 50,
   });
   const doctorsQuery = useDoctorsQuery({
     search: mode === 'doctors' ? search : undefined,
@@ -106,12 +108,16 @@ export function DoctorSearchScreen() {
   });
   const facilitySpecialty =
     mode === 'labs' ? LABS_SPECIALTY : mode === 'radiology' ? RADIOLOGY_SPECIALTY : undefined;
-  const needsDoctorsForClinics = mode === 'clinics' || Boolean(facilitySpecialty);
+  const needsDoctorsForClinics = mode === 'clinics';
   const clinics = useMemo(() => {
     const all = clinicsQuery.data?.data ?? [];
     const doctors = doctorsQuery.data?.data ?? [];
     if (facilitySpecialty) {
-      return all.filter((clinic) => clinicOffersSpecialty(clinic, facilitySpecialty, doctors));
+      const matched = all.filter((clinic) => clinicOffersSpecialty(clinic, facilitySpecialty, doctors));
+      if (matched.length > 0) return matched;
+      return searchClinicsSync({ limit: 50 }).data.filter((clinic) =>
+        clinicOffersSpecialty(clinic, facilitySpecialty, []),
+      );
     }
     if (mode !== 'clinics') return all;
     const query = search.trim().toLowerCase();
@@ -140,7 +146,6 @@ export function DoctorSearchScreen() {
     if (mode !== 'doctors') return all;
     const registered = all.filter((doctor) => isHomeVisitDoctor(doctor));
     if (registered.length > 0) return registered;
-    if (doctorsQuery.isLoading) return [];
     return listHomeVisitCatalogDoctors(search, specialty);
   }, [doctorsQuery.data?.data, doctorsQuery.isLoading, mode, search, specialty]);
 
@@ -210,7 +215,7 @@ export function DoctorSearchScreen() {
             isRefetching={doctorsQuery.isRefetching}
             onRefresh={() => doctorsQuery.refetch()}
             onRetry={() => doctorsQuery.refetch()}
-            hrefForDoctor={(doctor) => getPatientHomeVisitNewHref(doctor.specialty)}
+            hrefForDoctor={(doctor) => getPatientHomeVisitNewHref({ specialty: doctor.specialty, doctorId: doctor.id })}
           />
         ) : (
           <ClinicList

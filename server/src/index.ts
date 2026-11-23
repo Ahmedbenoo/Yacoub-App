@@ -10,7 +10,7 @@ import { z } from 'zod';
 
 import { getClinic, listClinicsForUser, searchClinics, updateClinic, deactivateClinic, addOwnerClinic, approveClinic, listPendingClinics, listClinicCities, ensureClinicPhotos } from './clinics.js';
 import { migrate } from './db.js';
-import { seedDemoClinics } from './demo-clinics.js';
+import { seedDemoClinics, seedDemoLabsAndRadiology } from './demo-clinics.js';
 import {
   callNextAppointment,
   cancelAppointment,
@@ -85,11 +85,14 @@ import { activeVisit, completeVisit, getVisit, listVisits, startVisit, updateVis
 import { listNotifications, markAllNotificationsRead, markNotificationRead, registerDeviceToken } from './notifications.js';
 import {
   acceptHomeVisit,
+  assignHomeVisit,
   completeHomeVisit,
+  confirmHomeVisit,
   createHomeVisit,
   enableHomeVisits,
   getHomeVisit,
   homeVisitSetting,
+  homeVisitStaffSuggestions,
   listHomeVisits,
 } from './home-visits.js';
 import {
@@ -102,6 +105,7 @@ import {
   getNursing,
   listNurses,
   listNursing,
+  nursingStaffSuggestions,
   priceNursing,
   registerNurse,
   setNurseVerification,
@@ -198,6 +202,8 @@ const clinicPatchBody = z.object({
   coverUrl: z.string().optional(),
   replacePhotoIndex: z.number().int().nonnegative().optional(),
   replacePhotoUrl: z.string().optional(),
+  removePhotoIndex: z.number().int().nonnegative().optional(),
+  clearLogo: z.boolean().optional(),
   logoUrl: z.string().optional(),
   street: z.string().optional(),
   city: z.string().optional(),
@@ -393,7 +399,11 @@ function sendError(res: express.Response, error: unknown, fallback: string) {
   const status = typeof error === 'object' && error && 'status' in error ? Number(error.status) : 500;
   const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : 'UNKNOWN_ERROR';
   const message = error instanceof Error ? error.message : fallback;
-  res.status(Number.isFinite(status) ? status : 500).json({ code, message });
+  const payload: Record<string, unknown> = { code, message };
+  if (typeof error === 'object' && error && 'alternatives' in error) {
+    payload.alternatives = (error as { alternatives: unknown }).alternatives;
+  }
+  res.status(Number.isFinite(status) ? status : 500).json(payload);
 }
 
 async function requireUser(req: express.Request, res: express.Response) {
@@ -551,7 +561,7 @@ const registerOwnerBody = z.object({
   phone: z.string().min(8),
   gender: z.enum(['male', 'female']).optional(),
   password: z.string().min(8),
-  placeKind: z.enum(['clinic', 'center']),
+  placeKind: z.enum(['clinic', 'center', 'lab', 'radiology']),
   placeName: z.string().min(2),
   clinicName: z.string().optional(),
   clinicPhone: z.string().optional(),
@@ -768,8 +778,12 @@ app.get('/api/v1/clinics/search', async (req, res) => {
     res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Invalid clinic search' });
     return;
   }
-  const result = await searchClinics(parsed.data, requestBase(req));
-  res.json({ success: true, data: result });
+  try {
+    const result = await searchClinics(parsed.data, requestBase(req));
+    res.json({ success: true, data: result });
+  } catch (error) {
+    sendError(res, error, 'Could not search clinics');
+  }
 });
 
 app.get('/api/v1/clinics', async (req, res) => {
@@ -1578,16 +1592,20 @@ app.get('/api/v1/doctors', async (req, res) => {
     res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Invalid doctor search' });
     return;
   }
-  const clinicId = parsed.data.clinicId?.trim() ?? '';
-  const result = await listDoctors({
-    page: parsed.data.page,
-    limit: parsed.data.limit,
-    search: parsed.data.search,
-    specialty: parsed.data.specialty,
-    clinicId,
-    includeInactive: flag(parsed.data.includeInactive),
-  });
-  res.json({ success: true, data: result });
+  try {
+    const clinicId = parsed.data.clinicId?.trim() ?? '';
+    const result = await listDoctors({
+      page: parsed.data.page,
+      limit: parsed.data.limit,
+      search: parsed.data.search,
+      specialty: parsed.data.specialty,
+      clinicId,
+      includeInactive: flag(parsed.data.includeInactive),
+    });
+    res.json({ success: true, data: result });
+  } catch (error) {
+    sendError(res, error, 'Could not load doctors');
+  }
 });
 
 app.get('/api/v1/doctors/me/home-visits', async (req, res) => {
@@ -1906,6 +1924,7 @@ const homeVisitBody = z.object({
   address: z.string().min(2),
   scheduledAt: z.string().min(1),
   notes: z.string().optional(),
+  preferredDoctorId: z.string().min(1).optional(),
 });
 
 app.post('/api/v1/home-visits', async (req, res) => {
@@ -1920,6 +1939,42 @@ app.post('/api/v1/home-visits', async (req, res) => {
     res.status(201).json({ success: true, data: await createHomeVisit(user.id, parsed.data) });
   } catch (error) {
     sendError(res, error, 'Could not request the home visit');
+  }
+});
+
+app.get('/api/v1/home-visits/:id/suggestions', async (req, res) => {
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    res.json({ success: true, data: await homeVisitStaffSuggestions(req.params.id) });
+  } catch (error) {
+    sendError(res, error, 'Could not load doctor suggestions');
+  }
+});
+
+app.post('/api/v1/home-visits/:id/assign', async (req, res) => {
+  const parsed = z.object({ doctorId: z.string().min(1) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Doctor is required' });
+    return;
+  }
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    res.json({ success: true, data: await assignHomeVisit(user.id, req.params.id, parsed.data.doctorId) });
+  } catch (error) {
+    sendError(res, error, 'Could not assign the doctor');
+  }
+});
+
+app.post('/api/v1/home-visits/:id/confirm', async (req, res) => {
+  const parsed = z.object({ doctorId: z.string().min(1).optional() }).safeParse(req.body ?? {});
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    res.json({ success: true, data: await confirmHomeVisit(user.id, req.params.id, parsed.success ? parsed.data.doctorId : undefined) });
+  } catch (error) {
+    sendError(res, error, 'Could not confirm the home visit');
   }
 });
 
@@ -1977,6 +2032,7 @@ const nursingBody = z.object({
   serviceIds: z.array(z.string()).optional(),
   address: z.string().min(2),
   scheduledAt: z.string().min(1),
+  preferredNurseUserId: z.string().min(1).optional(),
 });
 
 app.post('/api/v1/nursing/requests', async (req, res) => {
@@ -2054,11 +2110,21 @@ app.post('/api/v1/nursing/requests/:id/complete', async (req, res) => {
   }
 });
 
+app.get('/api/v1/nursing/requests/:id/suggestions', async (req, res) => {
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    res.json({ success: true, data: await nursingStaffSuggestions(req.params.id) });
+  } catch (error) {
+    sendError(res, error, 'Could not load nurse suggestions');
+  }
+});
+
 app.get('/api/v1/nursing/nurses', async (req, res) => {
   try {
     const user = await requireUser(req, res);
     if (!user) return;
-    res.json({ success: true, data: await listNurses() });
+    res.json({ success: true, data: await listNurses(user.id) });
   } catch (error) {
     sendError(res, error, 'Could not load nurses');
   }
@@ -2068,7 +2134,7 @@ app.get('/api/v1/nursing/nurses/:id', async (req, res) => {
   try {
     const user = await requireUser(req, res);
     if (!user) return;
-    res.json({ success: true, data: await getNurse(req.params.id) });
+    res.json({ success: true, data: await getNurse(req.params.id, user.id) });
   } catch (error) {
     sendError(res, error, 'Nurse not found');
   }
@@ -2078,7 +2144,7 @@ app.get('/api/v1/nursing/nurses/:id/verification', async (req, res) => {
   try {
     const user = await requireUser(req, res);
     if (!user) return;
-    res.json({ success: true, data: await getNurse(req.params.id) });
+    res.json({ success: true, data: await getNurse(req.params.id, user.id) });
   } catch (error) {
     sendError(res, error, 'Nurse not found');
   }
@@ -2332,6 +2398,7 @@ app.listen(port, () => {
 try {
   console.log('Seeding demo clinics…');
   await seedDemoClinics();
+  await seedDemoLabsAndRadiology();
   await ensureClinicPhotos();
   console.log('Demo clinics ready');
 } catch (error) {

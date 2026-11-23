@@ -30,7 +30,7 @@ export function LoginScreen() {
     <Screen scroll>
       <View className="flex-1 justify-center py-8">
         <View className="mb-10 items-center">
-          <Logo size="lg" className="mb-6" />
+          <Logo size="xl" maxVisibleHeight={86} boxWidth={175} className="mb-3" />
           <Text variant="titleLg" className="mb-2 text-center">
             {t('login.title')}
           </Text>
@@ -48,24 +48,25 @@ export function LoginScreen() {
             autoCapitalize="none"
             autoComplete="tel" 
           />
-          <FormInput
-            control={control}
-            name="password"
-            label={t('login.password')}
-            placeholder={t('login.passwordPlaceholder')}
-            secureTextEntry
-            autoComplete="password"
-          />
+          <View>
+            <FormInput
+              control={control}
+              name="password"
+              label={t('login.password')}
+              placeholder={t('login.passwordPlaceholder')}
+              secureTextEntry
+              autoComplete="password"
+            />
 
-          <Pressable
-            style={alignInlineEnd}
-            className="py-1"
-            onPress={() => router.push('/(auth)/forgot-password')}
-          >
-            <Text variant="label" className="text-primary-600 dark:text-primary-400">
-              {t('login.forgotPassword')}
-            </Text>
-          </Pressable>
+            <Pressable
+              style={[alignInlineEnd, { marginTop: 5 }]}
+              onPress={() => router.push('/(auth)/forgot-password')}
+            >
+              <Text variant="label" className="text-primary-600 dark:text-primary-400">
+                {t('login.forgotPassword')}
+              </Text>
+            </Pressable>
+          </View>
 
           <Button
             title={t('login.signIn')}
@@ -92,7 +93,7 @@ export function LoginScreen() {
           </Text>
         </Pressable>
 
-        <Row className="mt-8 items-center justify-center gap-1">
+        <Row className="items-center justify-center gap-1" style={{ marginTop: 12 }}>
           <Text variant="bodySm" muted>
             {t('login.noAccount')}
           </Text>

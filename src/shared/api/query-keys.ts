@@ -87,6 +87,7 @@ export const queryKeys = {
     all: ['home-visits'] as const,
     list: (scope: string) => [...queryKeys.homeVisits.all, 'list', scope] as const,
     detail: (id: string) => [...queryKeys.homeVisits.all, 'detail', id] as const,
+    suggestions: (id: string) => [...queryKeys.homeVisits.all, 'suggestions', id] as const,
     setting: ['home-visits', 'setting'] as const,
   },
   nursing: {
@@ -95,6 +96,7 @@ export const queryKeys = {
     detail: (id: string) => [...queryKeys.nursing.all, 'detail', id] as const,
     nurses: () => [...queryKeys.nursing.all, 'nurses'] as const,
     nurse: (userId: string) => [...queryKeys.nursing.all, 'nurse', userId] as const,
+    suggestions: (id: string) => [...queryKeys.nursing.all, 'suggestions', id] as const,
   },
   clinical: {
     all: ['clinical'] as const,

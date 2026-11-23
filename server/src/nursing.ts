@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 
 import { db } from './db.js';
 import { pushNotification } from './notifications.js';
+import { rankStaffAlternatives, type RatedStaff } from './staff-suggestions.js';
 
 const PRICES: Record<string, number> = {
   injection: 125,
@@ -45,6 +46,8 @@ type RequestRow = {
   patient_notified: boolean;
   nurse_user_id: string | null;
   nurse_name: string | null;
+  preferred_nurse_user_id: string | null;
+  preferred_nurse_name: string | null;
   created_at: string | Date;
   updated_at: string | Date;
 };
@@ -66,6 +69,8 @@ function toRequest(row: RequestRow) {
     patientNotified: row.patient_notified,
     nurseUserId: row.nurse_user_id ?? undefined,
     nurseName: row.nurse_name ?? undefined,
+    preferredNurseUserId: row.preferred_nurse_user_id ?? undefined,
+    preferredNurseName: row.preferred_nurse_name ?? undefined,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   };
@@ -117,18 +122,40 @@ export async function getNursing(id: string) {
 
 export async function createNursing(
   userId: string,
-  input: { patientName: string; patientPhone?: string; serviceId: string; serviceIds?: string[]; address: string; scheduledAt: string },
+  input: {
+    patientName: string;
+    patientPhone?: string;
+    serviceId: string;
+    serviceIds?: string[];
+    address: string;
+    scheduledAt: string;
+    preferredNurseUserId?: string;
+  },
 ) {
   const ids = input.serviceIds?.length ? input.serviceIds : [input.serviceId];
   const prices = quote(ids);
   if (!prices) throw httpError(400, 'INVALID_SERVICE', 'Choose a nursing service');
+  const preferred = input.preferredNurseUserId ? await getApprovedNurse(input.preferredNurseUserId) : null;
   const id = `nursing-${randomUUID()}`;
   await db.query(
     `INSERT INTO nursing_requests (
        id, patient_user_id, patient_name, patient_phone, service_id, service_ids, address, scheduled_at,
-       status, price_min, price_max
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'requested', $9, $10)`,
-    [id, userId, input.patientName, input.patientPhone ?? null, ids[0], JSON.stringify(ids), input.address, input.scheduledAt, prices.priceMin, prices.priceMax],
+       status, price_min, price_max, preferred_nurse_user_id, preferred_nurse_name
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'requested', $9, $10, $11, $12)`,
+    [
+      id,
+      userId,
+      input.patientName,
+      input.patientPhone ?? null,
+      ids[0],
+      JSON.stringify(ids),
+      input.address,
+      input.scheduledAt,
+      prices.priceMin,
+      prices.priceMax,
+      preferred?.user_id ?? null,
+      preferred ? `${preferred.first_name} ${preferred.last_name}`.trim() : null,
+    ],
   );
   return toRequest(await byId(id));
 }
@@ -160,6 +187,14 @@ export async function priceNursing(userId: string, id: string, price: number) {
     body: `الإدارة أكدت الطلب بسعر ${Math.round(price)} ج.م`,
     data: { nursingRequestId: id, price: String(Math.round(price)) },
   });
+  const preferredId = request.preferred_nurse_user_id;
+  if (preferredId && (await isNurseAvailable(preferredId, iso(request.scheduled_at), id))) {
+    try {
+      return await assignNursing(userId, id, preferredId);
+    } catch {
+      // Admin can pick an alternative if the preferred nurse became busy.
+    }
+  }
   return toRequest(await byId(id));
 }
 
@@ -169,17 +204,25 @@ export async function assignNursing(userId: string, id: string, nurseUserId: str
   if (request.status !== 'priced' && request.status !== 'declined') {
     throw httpError(400, 'INVALID_STATUS', 'Tell the patient the price before sending a nurse');
   }
-  const nurse = await db.query<{ first_name: string; last_name: string; verification: string }>(
-    'SELECT first_name, last_name, verification FROM nurse_profiles WHERE user_id = $1',
-    [nurseUserId],
-  );
-  if (!nurse.rows[0] || nurse.rows[0].verification !== 'approved') {
-    throw httpError(400, 'NURSE_NOT_VERIFIED', 'Choose a verified nurse');
+  const nurse = await getApprovedNurse(nurseUserId);
+  if (!nurse) throw httpError(400, 'NURSE_NOT_VERIFIED', 'Choose a verified nurse');
+  if (!(await isNurseAvailable(nurseUserId, iso(request.scheduled_at), id))) {
+    throw Object.assign(httpError(409, 'STAFF_UNAVAILABLE', 'This nurse is not available at the requested time'), {
+      alternatives: await nursingStaffSuggestions(id),
+    });
   }
   await db.query(
     `UPDATE nursing_requests SET nurse_user_id = $2, nurse_name = $3, status = 'assigned', updated_at = now() WHERE id = $1`,
-    [id, nurseUserId, `${nurse.rows[0].first_name} ${nurse.rows[0].last_name}`.trim()],
+    [id, nurseUserId, `${nurse.first_name} ${nurse.last_name}`.trim()],
   );
+  await pushNotification({
+    userId: nurseUserId,
+    type: 'system',
+    messageKey: 'nursingAssigned',
+    title: 'طلب تمريض جديد',
+    body: `طلب جديد لـ ${request.patient_name}`,
+    data: { nursingRequestId: id },
+  });
   return toRequest(await byId(id));
 }
 
@@ -226,30 +269,98 @@ type NurseRow = {
   last_name: string;
   proof: string;
   verification: string;
+  rating?: number | string | null;
+  review_count?: number | null;
+  years_experience?: number | null;
+  bio?: string | null;
+  gender?: string | null;
   created_at: string | Date;
 };
 
-function toNurse(row: NurseRow) {
+function toNurse(row: NurseRow, revealContact: boolean) {
   return {
     userId: row.user_id,
-    email: row.email ?? '',
-    phone: row.phone ?? undefined,
+    email: revealContact ? row.email ?? '' : '',
+    phone: revealContact ? row.phone ?? undefined : undefined,
     firstName: row.first_name,
     lastName: row.last_name,
-    proof: row.proof,
+    proof: revealContact ? row.proof : '',
     verification: row.verification,
+    rating: Number(row.rating ?? 4.5),
+    reviewCount: Number(row.review_count ?? 0),
+    yearsExperience: Number(row.years_experience ?? 5),
+    bio: row.bio ?? undefined,
+    gender: row.gender === 'male' || row.gender === 'female' ? row.gender : undefined,
     createdAt: iso(row.created_at),
   };
 }
 
-export async function listNurses() {
-  const result = await db.query<NurseRow>('SELECT * FROM nurse_profiles ORDER BY created_at');
-  return result.rows.map(toNurse);
+async function getApprovedNurse(userId: string): Promise<NurseRow | undefined> {
+  const result = await db.query<NurseRow>(
+    `SELECT * FROM nurse_profiles WHERE user_id = $1 AND verification = 'approved'`,
+    [userId],
+  );
+  return result.rows[0];
 }
 
-export async function getNurse(userId: string) {
+export async function isNurseAvailable(nurseUserId: string, scheduledAt: string, exceptId?: string): Promise<boolean> {
+  const result = await db.query(
+    `SELECT 1 FROM nursing_requests
+     WHERE nurse_user_id = $1
+       AND status IN ('assigned', 'accepted')
+       AND ($3::text IS NULL OR id <> $3)
+       AND abs(extract(epoch from (scheduled_at - $2::timestamptz))) < 10800
+     LIMIT 1`,
+    [nurseUserId, scheduledAt, exceptId ?? null],
+  );
+  return !result.rows[0];
+}
+
+export async function nursingStaffSuggestions(id: string) {
+  const request = await byId(id);
+  const nurses = await db.query<NurseRow>(
+    `SELECT * FROM nurse_profiles WHERE verification = 'approved' ORDER BY rating DESC, review_count DESC`,
+  );
+  const pool: RatedStaff[] = [];
+  for (const nurse of nurses.rows) {
+    pool.push({
+      id: nurse.user_id,
+      name: `${nurse.first_name} ${nurse.last_name}`.trim(),
+      rating: Number(nurse.rating ?? 4.5),
+      available: await isNurseAvailable(nurse.user_id, iso(request.scheduled_at), id),
+    });
+  }
+  const preferred = pool.find((item) => item.id === request.preferred_nurse_user_id);
+  return rankStaffAlternatives(preferred, pool);
+}
+
+export async function listNurses(actorId?: string) {
+  const roles = actorId
+    ? await db.query<{ role: string }>(
+        `SELECT role FROM memberships WHERE user_id = $1 AND role IN ('nursing_admin', 'admin', 'nurse')`,
+        [actorId],
+      )
+    : { rows: [] as { role: string }[] };
+  const revealContact = roles.rows.length > 0;
+  const result = await db.query<NurseRow>(
+    `SELECT * FROM nurse_profiles
+     WHERE verification = 'approved' OR $1 = true
+     ORDER BY rating DESC NULLS LAST, review_count DESC, created_at`,
+    [revealContact],
+  );
+  return result.rows.map((row) => toNurse(row, revealContact));
+}
+
+export async function getNurse(userId: string, actorId?: string) {
   const result = await db.query<NurseRow>('SELECT * FROM nurse_profiles WHERE user_id = $1', [userId]);
-  return result.rows[0] ? toNurse(result.rows[0]) : null;
+  if (!result.rows[0]) return null;
+  const roles = actorId
+    ? await db.query<{ role: string }>(
+        `SELECT role FROM memberships WHERE user_id = $1 AND role IN ('nursing_admin', 'admin', 'nurse')`,
+        [actorId],
+      )
+    : { rows: [] as { role: string }[] };
+  return toNurse(result.rows[0], roles.rows.length > 0);
 }
 
 export async function setNurseVerification(actorId: string, userId: string, verification: string) {
@@ -262,7 +373,7 @@ export async function setNurseVerification(actorId: string, userId: string, veri
     [userId, verification],
   );
   if (!result.rows[0]) throw httpError(404, 'NOT_FOUND', 'Nurse not found');
-  return toNurse(result.rows[0]);
+  return toNurse(result.rows[0], true);
 }
 
 export async function registerNurse(input: {

@@ -13,6 +13,8 @@ export interface HomeVisitRequest {
   price?: number;
   doctorId?: string;
   doctorName?: string;
+  preferredDoctorId?: string;
+  preferredDoctorName?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -25,6 +27,7 @@ export interface CreateHomeVisitPayload {
   address: string;
   scheduledAt: string;
   notes?: string;
+  preferredDoctorId?: string;
 }
 
 export interface AcceptHomeVisitPayload {

@@ -27,7 +27,9 @@ export function DoctorHomeVisitDetailScreen() {
   const complete = useCompleteHomeVisitMutation();
   const [price, setPrice] = useState('');
   const amount = Number(price);
-  const canAccept = data?.status === HomeVisitStatus.REQUESTED;
+  const canAccept =
+    data?.status === HomeVisitStatus.ASSIGNED ||
+    (data?.status === HomeVisitStatus.REQUESTED && (!data.doctorId || data.doctorId === user?.id));
   const canComplete = data?.status === HomeVisitStatus.ACCEPTED && data.doctorId === user?.id;
 
   return (

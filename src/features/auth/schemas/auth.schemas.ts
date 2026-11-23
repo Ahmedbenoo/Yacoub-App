@@ -114,7 +114,7 @@ export const registerDoctorSchema = z
 
 export const registerOwnerSchema = z
   .object({
-    placeKind: z.enum(['clinic', 'center']),
+    placeKind: z.enum(['clinic', 'center', 'lab', 'radiology']),
     firstName: z.string().min(2, 'firstNameMin'),
     lastName: z.string().min(2, 'lastNameMin'),
     phone: z.string().refine(isValidPhone, 'invalidPhone'),

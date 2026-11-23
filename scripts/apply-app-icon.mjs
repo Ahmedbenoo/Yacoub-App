@@ -142,8 +142,8 @@ function resize(png, tw, th) {
   return out;
 }
 
-const foreground = fitCanvas(cropped, 1024, 1024, 0.66);
-const iconMark = fitCanvas(cropped, 1024, 1024, 0.82);
+const foreground = fitCanvas(cropped, 1024, 1024, 0.5);
+const iconMark = fitCanvas(cropped, 1024, 1024, 0.68);
 const iconWhite = onWhite(iconMark);
 
 const outDir = 'assets/images';

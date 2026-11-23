@@ -147,6 +147,10 @@
     "openMap": "الخريطة",
     "call": "اتصل",
     "doctors": "أطباء العيادة",
+    "doctorsLab": "أطباء المعمل",
+    "doctorsRadiology": "أطباء مركز الأشعة",
+    "bookLab": "احجز مع المعمل",
+    "bookRadiology": "احجز مع مركز الأشعة",
     "error": "تعذر تحميل ملف العيادة"
   },
   "search": {
@@ -172,6 +176,11 @@
   },
   "booking": {
     "title": "حجز موعد",
+    "titleLab": "حجز معمل",
+    "titleRadiology": "حجز أشعة",
+    "bookLab": "احجز مع المعمل",
+    "bookRadiology": "احجز مع مركز الأشعة",
+    "facilityHint": "الحجز مع المركز مباشرة، مش مع طبيب معيّن.",
     "doctor": "الطبيب",
     "selectSlot": "اختر موعداً",
     "pickDay": "اليوم",

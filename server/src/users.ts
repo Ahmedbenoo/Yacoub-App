@@ -293,7 +293,10 @@ export async function seedAdmin(): Promise<void> {
 
 async function pickStaffClinicId(): Promise<string> {
   const existing = await db.query<{ id: string }>(
-    `SELECT id FROM clinics WHERE coalesce(is_active, true) = true ORDER BY id LIMIT 1`,
+    `SELECT id FROM clinics
+     WHERE coalesce(is_active, true) = true
+     ORDER BY CASE WHEN id LIKE 'clinic-spec-%' THEN 0 ELSE 1 END, id
+     LIMIT 1`,
   );
   if (existing.rows[0]?.id) return existing.rows[0].id;
   await db.query(
@@ -367,40 +370,206 @@ export async function ensureStaffDemoLogins(): Promise<void> {
     passwordHash,
     clinicId,
   });
-  const homeDoctorId = await upsertStaffUser({
-    id: 'user-home-doctor-001',
-    email: 'home-doctor@clinic.com',
-    phone: '+201099000210',
-    firstName: 'أحمد',
-    lastName: 'منصور',
-    role: 'doctor',
-    passwordHash,
-    clinicId,
-  });
-  const doctorRow = await db.query<{ id: string }>(
-    `SELECT id FROM doctors WHERE id = $1 OR user_id = $1 LIMIT 1`,
-    [homeDoctorId],
-  );
-  if (doctorRow.rows[0]) {
+  const trustedNurses = [
+    {
+      id: 'user-nurse-001',
+      email: 'nurse@clinic.com',
+      phone: '+201099000202',
+      firstName: 'منى',
+      lastName: 'حسن',
+      rating: 4.9,
+      reviews: 86,
+      years: 11,
+      bio: 'تمريض منزلي موثّق للحقن والغيار والمتابعة.',
+      gender: 'female',
+    },
+    {
+      id: 'user-nurse-003',
+      email: 'nurse-sara@clinic.com',
+      phone: '+201099000203',
+      firstName: 'سارة',
+      lastName: 'فؤاد',
+      rating: 4.9,
+      reviews: 74,
+      years: 9,
+      bio: 'تمريض منزلي للعناية بالمسنين والأطفال.',
+      gender: 'female',
+    },
+    {
+      id: 'user-nurse-004',
+      email: 'nurse-ahmed@clinic.com',
+      phone: '+201099000204',
+      firstName: 'أحمد',
+      lastName: 'ناصر',
+      rating: 4.7,
+      reviews: 51,
+      years: 8,
+      bio: 'تمريض منزلي للمحاليل وسحب العينات.',
+      gender: 'male',
+    },
+    {
+      id: 'user-nurse-005',
+      email: 'nurse-laila@clinic.com',
+      phone: '+201099000205',
+      firstName: 'ليلى',
+      lastName: 'عمر',
+      rating: 4.5,
+      reviews: 33,
+      years: 6,
+      bio: 'تمريض منزلي للغيار والعلامات الحيوية.',
+      gender: 'female',
+    },
+  ] as const;
+
+  for (const nurse of trustedNurses) {
+    const nurseId = await upsertStaffUser({
+      id: nurse.id,
+      email: nurse.email,
+      phone: nurse.phone,
+      firstName: nurse.firstName,
+      lastName: nurse.lastName,
+      role: 'nurse',
+      passwordHash,
+      clinicId,
+    });
     await db.query(
-      `UPDATE doctors
-       SET clinic_id = $2, first_name = 'أحمد', last_name = 'منصور', email = 'home-doctor@clinic.com',
-           phone = '+201099000210', specialty = 'General Medicine', offers_home_visits = true, is_active = true
-       WHERE id = $1`,
-      [doctorRow.rows[0].id, clinicId],
+      `INSERT INTO nurse_profiles (
+         user_id, email, phone, first_name, last_name, proof, verification, rating, review_count, years_experience, bio, gender
+       ) VALUES ($1, $2, $3, $4, $5, 'seed', 'approved', $6, $7, $8, $9, $10)
+       ON CONFLICT (user_id) DO UPDATE SET
+         verification = 'approved',
+         rating = EXCLUDED.rating,
+         review_count = EXCLUDED.review_count,
+         years_experience = EXCLUDED.years_experience,
+         bio = EXCLUDED.bio,
+         first_name = EXCLUDED.first_name,
+         last_name = EXCLUDED.last_name`,
+      [
+        nurseId,
+        nurse.email,
+        nurse.phone,
+        nurse.firstName,
+        nurse.lastName,
+        nurse.rating,
+        nurse.reviews,
+        nurse.years,
+        nurse.bio,
+        nurse.gender,
+      ],
     );
-    return;
   }
-  await db.query(
-    `INSERT INTO doctors (
-       id, user_id, clinic_id, first_name, last_name, email, phone, specialty, bio,
-       rating, review_count, years_experience, branch_id, branch_name, languages, offers_home_visits, is_active
-     ) VALUES (
-       $1, $1, $2, 'أحمد', 'منصور', 'home-doctor@clinic.com', '+201099000210',
-       'General Medicine', 'طبيب كشف منزلي', 4.8, 64, 12, $2, 'كشف منزلي', '["Arabic"]', true, true
-     )`,
-    [homeDoctorId, clinicId],
-  );
+
+  const trustedDoctors = [
+    {
+      id: 'user-home-doctor-001',
+      email: 'home-doctor@clinic.com',
+      phone: '+201099000210',
+      firstName: 'أحمد',
+      lastName: 'منصور',
+      specialty: 'General Medicine',
+      rating: 4.8,
+      reviews: 64,
+      years: 12,
+      bio: 'طبيب باطنة عامة للكشف المنزلي والمتابعة الدورية.',
+    },
+    {
+      id: 'user-home-doctor-002',
+      email: 'home-internal@clinic.com',
+      phone: '+201099000211',
+      firstName: 'هناء',
+      lastName: 'مصطفى',
+      specialty: 'Internal Medicine',
+      rating: 4.8,
+      reviews: 51,
+      years: 10,
+      bio: 'طبيبة باطنة للكشف المنزلي ومتابعة الأمراض المزمنة.',
+    },
+    {
+      id: 'user-home-doctor-003',
+      email: 'home-urology@clinic.com',
+      phone: '+201099000212',
+      firstName: 'كريم',
+      lastName: 'عادل',
+      specialty: 'Urology',
+      rating: 4.6,
+      reviews: 38,
+      years: 9,
+      bio: 'طبيب مسالك بولية للكشف المنزلي.',
+    },
+    {
+      id: 'user-home-doctor-004',
+      email: 'home-physio@clinic.com',
+      phone: '+201099000213',
+      firstName: 'نورا',
+      lastName: 'حسن',
+      specialty: 'Physiotherapy',
+      rating: 4.5,
+      reviews: 72,
+      years: 8,
+      bio: 'أخصائية علاج طبيعي للجلسات المنزلية.',
+    },
+  ] as const;
+
+  for (const doctor of trustedDoctors) {
+    const doctorId = await upsertStaffUser({
+      id: doctor.id,
+      email: doctor.email,
+      phone: doctor.phone,
+      firstName: doctor.firstName,
+      lastName: doctor.lastName,
+      role: 'doctor',
+      passwordHash,
+      clinicId,
+    });
+    const existing = await db.query<{ id: string }>(
+      `SELECT id FROM doctors WHERE id = $1 OR user_id = $1 LIMIT 1`,
+      [doctorId],
+    );
+    if (existing.rows[0]) {
+      await db.query(
+        `UPDATE doctors
+         SET clinic_id = $2, first_name = $3, last_name = $4, email = $5, phone = $6,
+             specialty = $7, bio = $8, rating = $9, review_count = $10, years_experience = $11,
+             offers_home_visits = true, is_active = true, branch_name = 'كشف منزلي'
+         WHERE id = $1`,
+        [
+          existing.rows[0].id,
+          clinicId,
+          doctor.firstName,
+          doctor.lastName,
+          doctor.email,
+          doctor.phone,
+          doctor.specialty,
+          doctor.bio,
+          doctor.rating,
+          doctor.reviews,
+          doctor.years,
+        ],
+      );
+      continue;
+    }
+    await db.query(
+      `INSERT INTO doctors (
+         id, user_id, clinic_id, first_name, last_name, email, phone, specialty, bio,
+         rating, review_count, years_experience, branch_id, branch_name, languages, offers_home_visits, is_active
+       ) VALUES (
+         $1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $2, 'كشف منزلي', '["Arabic"]', true, true
+       )`,
+      [
+        doctorId,
+        clinicId,
+        doctor.firstName,
+        doctor.lastName,
+        doctor.email,
+        doctor.phone,
+        doctor.specialty,
+        doctor.bio,
+        doctor.rating,
+        doctor.reviews,
+        doctor.years,
+      ],
+    );
+  }
 }
 
 async function membershipsFor(userId: string): Promise<MembershipRow[]> {

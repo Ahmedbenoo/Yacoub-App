@@ -8,7 +8,9 @@ import Toast from 'react-native-toast-message';
 
 import { useCreateHomeVisitMutation } from '@/features/home-visit/hooks/useHomeVisitQueries';
 import { homeVisitRequestSchema, type HomeVisitRequestForm } from '@/features/home-visit/schemas/home-visit.schemas';
+import { AvailabilityNotice } from '@/features/nursing/components/AvailabilityNotice';
 import { GuestAccountCard } from '@/features/patient/components/GuestAccountCard';
+import { useDoctorsQuery } from '@/features/catalog/doctors/hooks/useDoctorsQueries';
 import { formatSpecialty } from '@/features/patient/lib/formatters';
 import { CLINIC_SPECIALTIES, HOME_VISIT_SPECIALTY_IDS, findClinicSpecialty, isHomeVisitSpecialty } from '@/shared/catalog/clinic-specialties';
 import { getRouteParam } from '@/shared/navigation/routes';
@@ -20,7 +22,6 @@ import { Screen } from '@/shared/components/layout/Screen';
 import { Button } from '@/shared/components/ui/Button';
 import { Text } from '@/shared/components/ui/Text';
 import { formatLocationAddress, getCurrentCoordinates } from '@/shared/lib/current-location';
-import { useLayoutDirection } from '@/shared/hooks/useLayoutDirection';
 import { useAuthStore } from '@/shared/stores';
 import type { User } from '@/shared/types/models';
 
@@ -38,11 +39,16 @@ export function PatientHomeVisitRequestScreen() {
   const { t } = useTranslation('homeVisit');
   const { t: tPatient } = useTranslation('patient');
   const { t: tv } = useTranslation('validation');
-  const { rowStyle } = useLayoutDirection();
   const user = useAuthStore((s) => s.user);
   const createRequest = useCreateHomeVisitMutation();
-  const params = useLocalSearchParams<{ specialty?: string | string[] }>();
-  const initialSpecialty = resolveHomeVisitSpecialty(getRouteParam(params.specialty));
+  const params = useLocalSearchParams<{ specialty?: string | string[]; doctorId?: string | string[] }>();
+  const preferredDoctorId = getRouteParam(params.doctorId);
+  const doctorsQuery = useDoctorsQuery({ limit: 50 });
+  const preferredDoctor = (doctorsQuery.data?.data ?? []).find(
+    (doctor) => doctor.id === preferredDoctorId || doctor.email === preferredDoctorId,
+  );
+  const initialSpecialty =
+    resolveHomeVisitSpecialty(preferredDoctor?.specialty) || resolveHomeVisitSpecialty(getRouteParam(params.specialty));
   const [locating, setLocating] = useState(false);
   const { control, handleSubmit, watch, setValue, formState } = useForm<HomeVisitRequestForm>({
     resolver: zodResolver(homeVisitRequestSchema),
@@ -74,6 +80,7 @@ export function PatientHomeVisitRequestScreen() {
         address: data.address,
         scheduledAt: `${data.date} ${data.time}`,
         notes: data.notes,
+        preferredDoctorId: preferredDoctorId || undefined,
       },
       { onSuccess: () => router.replace('/(patient)/home-visit' as never) },
     );
@@ -103,10 +110,21 @@ export function PatientHomeVisitRequestScreen() {
         <Text variant="bodySm" muted>
           {t('requestHint')}
         </Text>
+        <AvailabilityNotice kind="doctor" />
+        {preferredDoctor ? (
+          <Text variant="label">
+            {t('chosenDoctor')}: {preferredDoctor.firstName} {preferredDoctor.lastName}
+            {preferredDoctor.rating ? ` · ${preferredDoctor.rating.toFixed(1)}` : ''}
+          </Text>
+        ) : (
+          <Text variant="bodySm" muted>
+            {t('chooseDoctorFirst')}
+          </Text>
+        )}
 
         <View className="gap-2">
           <Text variant="label">{t('chooseSpecialty')}</Text>
-          <View style={[rowStyle, { flexWrap: 'wrap', gap: 8 }]}>
+          <View className="flex-row flex-wrap" style={{ gap: 8 }}>
             {HOME_VISIT_SPECIALTIES.map((specialty) => {
               const selected = selectedSpecialty === specialty.nameEn;
               return (
@@ -114,16 +132,16 @@ export function PatientHomeVisitRequestScreen() {
                   key={specialty.id}
                   accessibilityRole="button"
                   onPress={() => setValue('specialty', specialty.nameEn, { shouldValidate: true })}
-                  style={{ flexGrow: 1, flexBasis: '47%', minWidth: '47%', maxWidth: '48%' }}
+                  style={{ width: '48%' }}
                 >
                   <View
-                    className={`h-full items-center justify-center rounded-2xl border px-3 py-3 ${
+                    className={`min-h-[72px] items-center justify-center rounded-2xl border px-3 py-3 ${
                       selected
                         ? 'border-primary-600 bg-teal-50 dark:bg-teal-950/40'
                         : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800'
                     }`}
                   >
-                    <Text variant="label" className="text-center" numberOfLines={2}>
+                    <Text variant="label" className="text-center">
                       {formatSpecialty(specialty.nameEn, tPatient)}
                     </Text>
                   </View>
@@ -180,6 +198,7 @@ export function PatientHomeVisitRequestScreen() {
           title={t('submit')}
           onPress={handleSubmit(onSubmit)}
           loading={createRequest.isPending}
+          disabled={!preferredDoctorId}
           fullWidth
           size="lg"
         />

@@ -119,12 +119,16 @@ export const endpoints = {
   homeVisits: {
     requests: '/home-visits',
     request: (id: string) => `/home-visits/${id}`,
+    suggestions: (id: string) => `/home-visits/${id}/suggestions`,
+    assign: (id: string) => `/home-visits/${id}/assign`,
+    confirm: (id: string) => `/home-visits/${id}/confirm`,
     accept: (id: string) => `/home-visits/${id}/accept`,
     complete: (id: string) => `/home-visits/${id}/complete`,
   },
   nursing: {
     requests: '/nursing/requests',
     request: (id: string) => `/nursing/requests/${id}`,
+    suggestions: (id: string) => `/nursing/requests/${id}/suggestions`,
     price: (id: string) => `/nursing/requests/${id}/price`,
     assign: (id: string) => `/nursing/requests/${id}/assign`,
     accept: (id: string) => `/nursing/requests/${id}/accept`,

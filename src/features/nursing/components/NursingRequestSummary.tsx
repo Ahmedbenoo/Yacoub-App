@@ -58,6 +58,9 @@ export function NursingRequestSummary({ request }: { request: HomeNursingRequest
           value={`${formatNursingQuote(request)} ${t('currency')}`}
         />
       ) : null}
+      {request.preferredNurseName ? (
+        <Row icon="doctors" label={t('chosenNurse')} value={request.preferredNurseName} />
+      ) : null}
       {request.nurseName ? <Row icon="doctors" label={t('nurse')} value={request.nurseName} /> : null}
     </Card>
   );

@@ -12,6 +12,7 @@ import { DoctorProfileContent } from '@/shared/components/profile/DoctorProfileC
 import { Button } from '@/shared/components/ui/Button';
 import { ErrorState } from '@/shared/components/feedback/ErrorState';
 import { Spinner } from '@/shared/components/feedback/Spinner';
+import { facilityBookingKind } from '@/shared/catalog/clinic-specialties';
 import { getPatientDoctorBookHref, useRouteIdParam } from '@/shared/navigation/routes';
 
 export function DoctorProfileScreen() {
@@ -21,7 +22,7 @@ export function DoctorProfileScreen() {
 
   const { data: doctor, isLoading, isError, refetch } = useDoctorDetailQuery(id ?? '');
 
-  if (isLoading) {
+  if (!doctor && isLoading) {
     return (
       <Screen>
         <Spinner fullScreen />
@@ -29,7 +30,7 @@ export function DoctorProfileScreen() {
     );
   }
 
-  if (isError || !doctor) {
+  if (!doctor) {
     return (
       <Screen>
         <Header showBack />
@@ -40,6 +41,13 @@ export function DoctorProfileScreen() {
 
   const branch = getBranchByName(doctor.branchName);
   const branchLabel = branch ? tAdmin(branch.labelKey) : doctor.branchName;
+  const facilityKind = facilityBookingKind(doctor.specialty);
+  const bookTitle =
+    facilityKind === 'lab'
+      ? t('booking.bookLab')
+      : facilityKind === 'radiology'
+        ? t('booking.bookRadiology')
+        : t('booking.bookAppointment');
 
   return (
     <Screen scroll padded={false} className="px-5">
@@ -47,9 +55,11 @@ export function DoctorProfileScreen() {
 
       <View className="gap-4 pb-10">
         <DoctorProfileContent doctor={doctor} />
-        <ClinicVisitPlaceCard clinicId={doctor.clinicId} branchLabel={branchLabel} />
+        {facilityKind ? null : (
+          <ClinicVisitPlaceCard clinicId={doctor.clinicId} branchLabel={branchLabel} />
+        )}
         <Button
-          title={t('booking.bookAppointment')}
+          title={bookTitle}
           testID="patient-book-appointment"
           onPress={() => router.push(getPatientDoctorBookHref(doctor.id))}
           fullWidth

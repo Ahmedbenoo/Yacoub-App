@@ -72,7 +72,7 @@ export default function AdminMoreScreen() {
           />
         ) : null}
       </View>
-      <SettingsPanel showAccountCard={false} className="gap-3 pt-3 pb-4" />
+      <SettingsPanel showAccountCard={false} className="gap-3 pt-0 pb-4" logoutClassName="mt-3" />
     </Screen>
   );
 }

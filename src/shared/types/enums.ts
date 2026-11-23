@@ -18,6 +18,7 @@ export enum HomeNursingStatus {
 
 export enum HomeVisitStatus {
   REQUESTED = 'requested',
+  ASSIGNED = 'assigned',
   ACCEPTED = 'accepted',
   COMPLETED = 'completed',
 }

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { doctorsService } from '@/features/catalog/doctors/services/doctors.service';
+import { doctorsService, peekCachedDoctor } from '@/features/catalog/doctors/services/doctors.service';
+import { listDoctorsSync } from '@/shared/api/mock/doctors.mock';
 import { queryKeys } from '@/shared/api/query-keys';
 import type { DoctorFilters } from '@/shared/types/models/doctor';
 
@@ -10,7 +11,9 @@ export function useDoctorsQuery(filters: DoctorFilters = {}) {
   return useQuery({
     queryKey: queryKeys.doctors.list(scopedFilters as Record<string, unknown>),
     queryFn: () => doctorsService.list(scopedFilters),
+    placeholderData: () => listDoctorsSync(scopedFilters),
     staleTime: 1000 * 60 * 5,
+    retry: 0,
   });
 }
 
@@ -19,6 +22,8 @@ export function useDoctorDetailQuery(id: string) {
     queryKey: queryKeys.doctors.detail(id),
     queryFn: () => doctorsService.getById(id),
     enabled: Boolean(id),
+    placeholderData: () => peekCachedDoctor(id),
+    retry: 0,
   });
 }
 

@@ -95,13 +95,9 @@ function MiniCard({
   );
 }
 
-export function PatientPathChoices({ isAuthenticated }: PatientPathChoicesProps) {
+export function PatientPathChoices(_props: PatientPathChoicesProps) {
   const { t } = useTranslation('patient');
   const { forwardIconName } = useLayoutDirection();
-
-  const goLoginOr = (href: string) => {
-    router.push((isAuthenticated ? href : '/(auth)/login') as never);
-  };
 
   return (
     <View className="gap-3">
@@ -140,7 +136,7 @@ export function PatientPathChoices({ isAuthenticated }: PatientPathChoicesProps)
         <MiniCard
           image={SERVICE_IMAGES.nursing}
           title={t('guest.pathNursingTitle')}
-          onPress={() => goLoginOr('/(patient)/nursing')}
+          onPress={() => router.push('/(patient)/nursing' as never)}
         />
         <MiniCard
           image={SERVICE_IMAGES.labs}

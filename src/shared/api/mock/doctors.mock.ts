@@ -163,6 +163,142 @@ const SEED_DOCTORS: DoctorProfile[] = [
     gender: 'female',
     languages: ['Arabic', 'English'],
   },
+  {
+    id: 'user-lab-nour',
+    clinicId: 'clinic-spec-lab-nour',
+    firstName: 'أحمد',
+    lastName: 'فوزي',
+    email: 'lab.nour@clinic.com',
+    phone: '+201571001601',
+    specialty: 'Clinical Pathology',
+    bio: 'استشاري تحاليل طبية.',
+    rating: 4.6,
+    reviewCount: 42,
+    yearsExperience: 11,
+    branchId: 'clinic-spec-lab-nour',
+    branchName: 'معمل النور للتحاليل',
+    gender: 'male',
+    languages: ['Arabic', 'English'],
+  },
+  {
+    id: 'user-lab-shifa',
+    clinicId: 'clinic-spec-lab-shifa',
+    firstName: 'هدى',
+    lastName: 'سالم',
+    email: 'lab.shifa@clinic.com',
+    phone: '+201571001621',
+    specialty: 'Clinical Pathology',
+    bio: 'استشارية تحاليل طبية.',
+    rating: 4.5,
+    reviewCount: 31,
+    yearsExperience: 9,
+    branchId: 'clinic-spec-lab-shifa',
+    branchName: 'معمل الشفاء',
+    gender: 'female',
+    languages: ['Arabic'],
+  },
+  {
+    id: 'user-lab-borg',
+    clinicId: 'clinic-spec-lab-borg',
+    firstName: 'كريم',
+    lastName: 'نبيل',
+    email: 'lab.borg@clinic.com',
+    phone: '+201571001641',
+    specialty: 'Clinical Pathology',
+    bio: 'استشاري تحاليل طبية.',
+    rating: 4.8,
+    reviewCount: 88,
+    yearsExperience: 14,
+    branchId: 'clinic-spec-lab-borg',
+    branchName: 'معمل البرج',
+    gender: 'male',
+    languages: ['Arabic', 'English'],
+  },
+  {
+    id: 'user-lab-mokhtabar',
+    clinicId: 'clinic-spec-lab-mokhtabar',
+    firstName: 'رنا',
+    lastName: 'عادل',
+    email: 'lab.mokhtabar@clinic.com',
+    phone: '+201571001661',
+    specialty: 'Clinical Pathology',
+    bio: 'استشارية تحاليل طبية.',
+    rating: 4.7,
+    reviewCount: 64,
+    yearsExperience: 10,
+    branchId: 'clinic-spec-lab-mokhtabar',
+    branchName: 'معمل المختبر',
+    gender: 'female',
+    languages: ['Arabic', 'English'],
+  },
+  {
+    id: 'user-radio-nour',
+    clinicId: 'clinic-spec-radio-nour',
+    firstName: 'وليد',
+    lastName: 'شريف',
+    email: 'radio.nour@clinic.com',
+    phone: '+201571001681',
+    specialty: 'Radiology',
+    bio: 'استشاري أشعة تشخيصية.',
+    rating: 4.6,
+    reviewCount: 39,
+    yearsExperience: 12,
+    branchId: 'clinic-spec-radio-nour',
+    branchName: 'مركز النور للأشعة',
+    gender: 'male',
+    languages: ['Arabic', 'English'],
+  },
+  {
+    id: 'user-radio-shorouk',
+    clinicId: 'clinic-spec-radio-shorouk',
+    firstName: 'سارة',
+    lastName: 'منصور',
+    email: 'radio.shorouk@clinic.com',
+    phone: '+201571001701',
+    specialty: 'Radiology',
+    bio: 'استشارية أشعة ورنين مغناطيسي.',
+    rating: 4.8,
+    reviewCount: 52,
+    yearsExperience: 13,
+    branchId: 'clinic-spec-radio-shorouk',
+    branchName: 'مركز الشروق للرنين',
+    gender: 'female',
+    languages: ['Arabic', 'English'],
+  },
+  {
+    id: 'user-radio-asema',
+    clinicId: 'clinic-spec-radio-asema',
+    firstName: 'تامر',
+    lastName: 'فؤاد',
+    email: 'radio.asema@clinic.com',
+    phone: '+201571001721',
+    specialty: 'Radiology',
+    bio: 'استشاري أشعة تشخيصية.',
+    rating: 4.7,
+    reviewCount: 47,
+    yearsExperience: 10,
+    branchId: 'clinic-spec-radio-asema',
+    branchName: 'مركز العاصمة للأشعة',
+    gender: 'male',
+    languages: ['Arabic'],
+  },
+  {
+    id: 'user-radio-masr',
+    clinicId: 'clinic-spec-radio-masr',
+    firstName: 'دينا',
+    lastName: 'حامد',
+    email: 'radio.masr@clinic.com',
+    phone: '+201571001741',
+    specialty: 'Radiology',
+    bio: 'استشارية موجات صوتية وأشعة.',
+    rating: 4.5,
+    reviewCount: 28,
+    yearsExperience: 8,
+    branchId: 'clinic-spec-radio-masr',
+    branchName: 'مركز مصر للموجات الصوتية',
+    gender: 'female',
+    languages: ['Arabic', 'English'],
+  },
 ];
 
 const mockDoctors: DoctorProfile[] = cloneSeed(SEED_DOCTORS);
@@ -247,26 +383,29 @@ function filterDoctors(filters: DoctorFilters): DoctorProfile[] {
   return result;
 }
 
+export function listDoctorsSync(filters: DoctorFilters = {}): PaginatedResponse<DoctorProfile> {
+  const scopedClinicId =
+    filters.allClinics && !filters.clinicId ? undefined : getMockClinicScope(filters.clinicId);
+  const filtered = filterDoctors(filters).map((doctor) =>
+    scopedClinicId ? withClinicSpecialty(doctor, scopedClinicId) : doctor,
+  );
+  const page = filters.page ?? 1;
+  const limit = filters.limit ?? 20;
+  const start = (page - 1) * limit;
+  return {
+    data: filtered.slice(start, start + limit),
+    meta: {
+      page,
+      limit,
+      total: filtered.length,
+      totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
+    },
+  };
+}
+
 export const mockDoctorsService = {
   async list(filters: DoctorFilters = {}): Promise<PaginatedResponse<DoctorProfile>> {
-    await sleep(500);
-    const scopedClinicId =
-      filters.allClinics && !filters.clinicId ? undefined : getMockClinicScope(filters.clinicId);
-    const filtered = filterDoctors(filters).map((doctor) =>
-      scopedClinicId ? withClinicSpecialty(doctor, scopedClinicId) : doctor,
-    );
-    const page = filters.page ?? 1;
-    const limit = filters.limit ?? 20;
-    const start = (page - 1) * limit;
-    return {
-      data: filtered.slice(start, start + limit),
-      meta: {
-        page,
-        limit,
-        total: filtered.length,
-        totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
-      },
-    };
+    return listDoctorsSync(filters);
   },
 
   async getById(id: string): Promise<DoctorProfile> {

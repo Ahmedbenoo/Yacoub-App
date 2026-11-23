@@ -35,7 +35,7 @@ export function useCurrentUser() {
 
   return {
     user: data ?? user,
-    isLoading: isAuthenticated && (isLoading || isFetching),
+    isLoading: isAuthenticated && !user && (isLoading || isFetching),
     isError,
     refetch,
   };

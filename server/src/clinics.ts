@@ -75,6 +75,8 @@ export type ClinicPatch = {
   coverUrl?: string;
   replacePhotoIndex?: number;
   replacePhotoUrl?: string;
+  removePhotoIndex?: number;
+  clearLogo?: boolean;
   logoUrl?: string;
   street?: string;
   city?: string;
@@ -365,11 +367,17 @@ export async function updateClinic(userId: string, clinicId: string, patch: Clin
   if (patch.street !== undefined) street = patch.street.trim() || null;
   if (patch.city !== undefined) city = patch.city.trim() || null;
   if (patch.specialty !== undefined) specialty = patch.specialty.trim() || null;
+  if (patch.clearLogo) logo = null;
   if (patch.logoUrl) logo = storeImage(patch.logoUrl, folder);
   if (patch.photoUrl) photos = [...photos, storeImage(patch.photoUrl, folder)];
   if (patch.replacePhotoUrl !== undefined && patch.replacePhotoIndex != null) {
     if (patch.replacePhotoIndex >= 0 && patch.replacePhotoIndex < photos.length) {
       photos = photos.map((url, index) => (index === patch.replacePhotoIndex ? storeImage(patch.replacePhotoUrl!, folder) : url));
+    }
+  }
+  if (patch.removePhotoIndex != null) {
+    if (patch.removePhotoIndex >= 0 && patch.removePhotoIndex < photos.length) {
+      photos = photos.filter((_, index) => index !== patch.removePhotoIndex);
     }
   }
   if (patch.coverUrl) {

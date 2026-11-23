@@ -6,26 +6,25 @@ import { formatNursingPriceRange } from '@/shared/catalog/nursing-services';
 import { NursingRequestSummary } from '@/features/nursing/components/NursingRequestSummary';
 import {
   useAssignNurseMutation,
-  useNursesQuery,
   useNursingRequestQuery,
+  useNursingSuggestionsQuery,
   usePriceNursingRequestMutation,
 } from '@/features/nursing/hooks/useNursingQueries';
 import { Spinner } from '@/shared/components/feedback/Spinner';
 import { Header } from '@/shared/components/layout/Header';
 import { Screen } from '@/shared/components/layout/Screen';
 import { Button } from '@/shared/components/ui/Button';
-import { Avatar } from '@/shared/components/ui/Avatar';
 import { Card } from '@/shared/components/ui/Card';
 import { Input } from '@/shared/components/ui/Input';
 import { Text } from '@/shared/components/ui/Text';
 import { useRouteIdParam } from '@/shared/navigation/routes';
-import { HomeNursingStatus, NurseVerification } from '@/shared/types/enums';
+import { HomeNursingStatus } from '@/shared/types/enums';
 
 export function NursingAdminOrderDetailScreen() {
   const { t } = useTranslation('nursing');
   const id = useRouteIdParam();
   const { data, isLoading } = useNursingRequestQuery(id);
-  const { data: nurses } = useNursesQuery();
+  const { data: suggestions } = useNursingSuggestionsQuery(id);
   const priceMutation = usePriceNursingRequestMutation();
   const assignMutation = useAssignNurseMutation();
   const [price, setPrice] = useState('');
@@ -36,7 +35,17 @@ export function NursingAdminOrderDetailScreen() {
     setPrice(String(data.price ?? data.priceMin ?? ''));
   }, [data]);
 
-  const verified = (nurses ?? []).filter((nurse) => nurse.verification === NurseVerification.APPROVED);
+  useEffect(() => {
+    if (nurseUserId) return;
+    const preferred = suggestions?.preferred;
+    if (preferred?.available) {
+      setNurseUserId(preferred.id);
+      return;
+    }
+    const fallback = suggestions?.sameRating[0] ?? suggestions?.lowerRating[0];
+    if (fallback) setNurseUserId(fallback.id);
+  }, [nurseUserId, suggestions]);
+
   const canPrice = data?.status === HomeNursingStatus.REQUESTED || data?.status === HomeNursingStatus.PRICED;
   const canAssign = data?.status === HomeNursingStatus.PRICED || data?.status === HomeNursingStatus.DECLINED;
 
@@ -73,23 +82,50 @@ export function NursingAdminOrderDetailScreen() {
               </Card>
             ) : null}
 
+            {data.preferredNurseName ? (
+              <Text variant="bodySm">
+                {t('patientChose')}: {data.preferredNurseName}
+              </Text>
+            ) : null}
+
             {canAssign ? (
               <Card className="gap-3">
                 <Text variant="label">{t('verifiedNurses')}</Text>
-                {verified.length === 0 ? <Text variant="bodySm" muted>{t('noVerifiedNurses')}</Text> : null}
-                {verified.map((nurse) => {
-                  const selected = nurseUserId === nurse.userId;
-                  return (
-                    <Pressable key={nurse.userId} accessibilityRole="button" onPress={() => setNurseUserId(nurse.userId)}>
-                      <Card className={`flex-row items-center gap-3 ${selected ? 'border-2 border-primary-600' : ''}`}>
-                        <Avatar firstName={nurse.firstName} lastName={nurse.lastName} size="sm" />
-                        <Text variant="label" className="min-w-0 flex-1">
-                          {nurse.firstName} {nurse.lastName}
-                        </Text>
-                      </Card>
-                    </Pressable>
-                  );
-                })}
+                {suggestions?.preferred ? (
+                  <SuggestionRow
+                    label={t('preferredNurse')}
+                    name={suggestions.preferred.name}
+                    rating={suggestions.preferred.rating}
+                    available={suggestions.preferred.available}
+                    selected={nurseUserId === suggestions.preferred.id}
+                    onPress={() => suggestions.preferred?.available && setNurseUserId(suggestions.preferred.id)}
+                  />
+                ) : null}
+                {suggestions?.sameRating.length ? <Text variant="caption" muted>{t('sameRatingNurses')}</Text> : null}
+                {suggestions?.sameRating.map((nurse) => (
+                  <SuggestionRow
+                    key={nurse.id}
+                    name={nurse.name}
+                    rating={nurse.rating}
+                    available={nurse.available}
+                    selected={nurseUserId === nurse.id}
+                    onPress={() => nurse.available && setNurseUserId(nurse.id)}
+                  />
+                ))}
+                {suggestions?.lowerRating.length ? <Text variant="caption" muted>{t('lowerRatingNurses')}</Text> : null}
+                {suggestions?.lowerRating.map((nurse) => (
+                  <SuggestionRow
+                    key={nurse.id}
+                    name={nurse.name}
+                    rating={nurse.rating}
+                    available={nurse.available}
+                    selected={nurseUserId === nurse.id}
+                    onPress={() => nurse.available && setNurseUserId(nurse.id)}
+                  />
+                ))}
+                {!suggestions?.preferred && !suggestions?.sameRating.length && !suggestions?.lowerRating.length ? (
+                  <Text variant="bodySm" muted>{t('noVerifiedNurses')}</Text>
+                ) : null}
                 <Button
                   title={t('sendNurse')}
                   disabled={!nurseUserId}
@@ -109,5 +145,36 @@ export function NursingAdminOrderDetailScreen() {
         )}
       </View>
     </Screen>
+  );
+}
+
+function SuggestionRow({
+  label,
+  name,
+  rating,
+  available,
+  selected,
+  onPress,
+}: {
+  label?: string;
+  name: string;
+  rating: number;
+  available: boolean;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { t } = useTranslation('nursing');
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} disabled={!available}>
+      <Card className={`gap-1 ${selected ? 'border-2 border-primary-600' : ''} ${available ? '' : 'opacity-50'}`}>
+        {label ? <Text variant="caption" muted>{label}</Text> : null}
+        <Text variant="label">
+          {name} · {rating.toFixed(1)}
+        </Text>
+        <Text variant="caption" muted>
+          {available ? t('staffAvailable') : t('staffBusy')}
+        </Text>
+      </Card>
+    </Pressable>
   );
 }

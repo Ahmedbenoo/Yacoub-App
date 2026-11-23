@@ -43,15 +43,11 @@ function HomeCardRail({ children }: { children: ReactNode }) {
 export function PatientHomeCatalogRails() {
   const { t } = useTranslation('patient');
   const doctorsQuery = useDoctorsQuery({ limit: 50 });
-  const clinicsQuery = useClinicsSearchQuery();
+  const clinicsQuery = useClinicsSearchQuery({ limit: 50 });
 
   const registeredHomeVisitDoctors = (doctorsQuery.data?.data ?? []).filter(isHomeVisitDoctor);
   const doctors = (
-    registeredHomeVisitDoctors.length > 0
-      ? registeredHomeVisitDoctors
-      : doctorsQuery.isLoading
-        ? []
-        : HOME_VISIT_CATALOG_DOCTORS
+    registeredHomeVisitDoctors.length > 0 ? registeredHomeVisitDoctors : HOME_VISIT_CATALOG_DOCTORS
   ).slice(0, 8);
   const clinics = (clinicsQuery.data?.data ?? [])
     .filter((clinic) => isClinicDoctorSpecialty(clinic.specialty))
@@ -59,30 +55,28 @@ export function PatientHomeCatalogRails() {
 
   return (
     <View className="gap-4">
-      {(clinics.length > 0 || clinicsQuery.isFetching) && (
-        <View className="gap-3">
-          <SectionHeader
-            title={t('guest.nearbyClinics')}
-            actionLabel={t('guest.viewAll')}
-            onAction={() => router.push(getPatientSearchHref({ tab: 'clinics' }))}
-          />
-          <HomeSpecialtyIcons />
-          {clinics.length > 0 ? (
-            <HomeCardRail>
-              {clinics.map((clinic) => (
-                <ClinicCard
-                  key={clinic.id}
-                  clinic={clinic}
-                  variant="tile"
-                  href={getPatientClinicHref(clinic.id)}
-                />
-              ))}
-            </HomeCardRail>
-          ) : (
-            <SkeletonCard />
-          )}
-        </View>
-      )}
+      <View className="gap-3">
+        <SectionHeader
+          title={t('guest.nearbyClinics')}
+          actionLabel={t('guest.viewAll')}
+          onAction={() => router.push(getPatientSearchHref({ tab: 'clinics' }))}
+        />
+        <HomeSpecialtyIcons />
+        {clinics.length > 0 ? (
+          <HomeCardRail>
+            {clinics.map((clinic) => (
+              <ClinicCard
+                key={clinic.id}
+                clinic={clinic}
+                variant="tile"
+                href={getPatientClinicHref(clinic.id)}
+              />
+            ))}
+          </HomeCardRail>
+        ) : (
+          <SkeletonCard />
+        )}
+      </View>
 
       <View className="gap-3">
         <SectionHeader
@@ -97,7 +91,7 @@ export function PatientHomeCatalogRails() {
                 key={doctor.id}
                 doctor={doctor}
                 variant="tile"
-                href={getPatientHomeVisitNewHref(doctor.specialty)}
+                href={getPatientHomeVisitNewHref({ specialty: doctor.specialty, doctorId: doctor.id })}
               />
             ))}
           </HomeCardRail>

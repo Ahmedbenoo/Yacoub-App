@@ -24,6 +24,7 @@ interface SettingsPanelProps {
   showAvatar?: boolean;
   showAccountCard?: boolean;
   className?: string;
+  logoutClassName?: string;
 }
 
 export function AccountSettingsCard({ showAvatar = true }: { showAvatar?: boolean }) {
@@ -145,7 +146,12 @@ export function ThemeSettingsCard() {
   );
 }
 
-export function SettingsPanel({ showAvatar = true, showAccountCard = true, className }: SettingsPanelProps) {
+export function SettingsPanel({
+  showAvatar = true,
+  showAccountCard = true,
+  className,
+  logoutClassName,
+}: SettingsPanelProps) {
   const { t } = useTranslation('auth');
   const { t: tc } = useTranslation('common');
   const { user, isLoading } = useCurrentUser();
@@ -238,7 +244,10 @@ export function SettingsPanel({ showAvatar = true, showAccountCard = true, class
       <Pressable
         onPress={() => logoutMutation.mutate()}
         disabled={logoutMutation.isPending}
-        className="mt-8 items-center justify-center rounded-xl bg-status-error/10 py-4 active:opacity-80"
+        className={cn(
+          'mt-8 items-center justify-center rounded-xl bg-status-error/10 py-4 active:opacity-80',
+          logoutClassName,
+        )}
       >
         <Text variant="label" className="text-center text-status-error">
           {logoutMutation.isPending ? t('logoutLoading') : t('logout')}

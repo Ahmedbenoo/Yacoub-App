@@ -266,9 +266,19 @@ export function getPatientDoctorHref(doctorId: string): Href {
   return idHref('/(patient)/doctors/[id]', doctorId);
 }
 
-export function getPatientHomeVisitNewHref(specialty?: string): Href {
-  if (!specialty) return '/(patient)/home-visit/new' as Href;
-  return { pathname: '/(patient)/home-visit/new', params: { specialty } } as Href;
+export function getPatientHomeVisitNewHref(specialtyOrOptions?: string | { specialty?: string; doctorId?: string }): Href {
+  const options =
+    typeof specialtyOrOptions === 'string' ? { specialty: specialtyOrOptions } : specialtyOrOptions ?? {};
+  const params: Record<string, string> = {};
+  if (options.specialty) params.specialty = options.specialty;
+  if (options.doctorId) params.doctorId = options.doctorId;
+  if (!Object.keys(params).length) return '/(patient)/home-visit/new' as Href;
+  return { pathname: '/(patient)/home-visit/new', params } as Href;
+}
+
+export function getPatientNursingNewHref(nurseUserId?: string): Href {
+  if (!nurseUserId) return '/(patient)/nursing/new' as Href;
+  return { pathname: '/(patient)/nursing/new', params: { nurseUserId } } as Href;
 }
 
 export function getPatientDoctorBookHref(doctorId: string): Href {

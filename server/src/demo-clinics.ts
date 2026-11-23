@@ -422,7 +422,10 @@ export async function seedDemoClinics(options?: { force?: boolean }): Promise<vo
   const wanted = SPECIALTIES.map((spec) => `clinic-spec-${spec.id}`);
   const existing = await db.query<{ id: string }>(`SELECT id FROM clinics`);
   const have = new Set(existing.rows.map((row) => row.id));
-  const extras = [...have].filter((id) => !wanted.includes(id));
+  const seedIds = new Set(['clinic-001', 'clinic-002', 'clinic-003']);
+  const extras = [...have].filter(
+    (id) => !wanted.includes(id) && !seedIds.has(id) && !id.startsWith('clinic-spec-'),
+  );
   if (!options?.force && wanted.every((id) => have.has(id))) return;
   // Extra registered clinics must not trigger a full wipe on boot/deploy.
   if (!options?.force && extras.length > 0) return;
@@ -589,11 +592,84 @@ export async function seedDemoClinics(options?: { force?: boolean }): Promise<vo
   }
 }
 
+const LAB_AND_RADIOLOGY_CENTERS: {
+  id: string;
+  name: string;
+  specialty: 'Clinical Pathology' | 'Radiology';
+  street: string;
+  fee: number;
+  slot: number;
+}[] = [
+  { id: 'clinic-spec-lab-nour', name: 'معمل النور للتحاليل', specialty: 'Clinical Pathology', street: 'مدينة نصر', fee: 180, slot: 80 },
+  { id: 'clinic-spec-lab-shifa', name: 'معمل الشفاء', specialty: 'Clinical Pathology', street: 'مصر الجديدة', fee: 200, slot: 81 },
+  { id: 'clinic-spec-lab-borg', name: 'معمل البرج', specialty: 'Clinical Pathology', street: 'المعادي', fee: 250, slot: 82 },
+  { id: 'clinic-spec-lab-mokhtabar', name: 'معمل المختبر', specialty: 'Clinical Pathology', street: 'وسط البلد', fee: 220, slot: 83 },
+  { id: 'clinic-spec-radio-nour', name: 'مركز النور للأشعة', specialty: 'Radiology', street: 'مدينة نصر', fee: 400, slot: 84 },
+  { id: 'clinic-spec-radio-shorouk', name: 'مركز الشروق للرنين', specialty: 'Radiology', street: 'الشروق', fee: 550, slot: 85 },
+  { id: 'clinic-spec-radio-asema', name: 'مركز العاصمة للأشعة', specialty: 'Radiology', street: 'التجمع الخامس', fee: 480, slot: 86 },
+  { id: 'clinic-spec-radio-masr', name: 'مركز مصر للموجات الصوتية', specialty: 'Radiology', street: 'الدقي', fee: 350, slot: 87 },
+];
+
+export async function seedDemoLabsAndRadiology(): Promise<void> {
+  const ids = LAB_AND_RADIOLOGY_CENTERS.map((item) => item.id);
+  const existing = await db.query<{ id: string }>(`SELECT id FROM clinics WHERE id = ANY($1::text[])`, [ids]);
+  const have = new Set(existing.rows.map((row) => row.id));
+  const passwordHash = ids.some((id) => !have.has(id)) ? await bcrypt.hash(PASSWORD, 10) : '';
+
+  for (let index = 0; index < LAB_AND_RADIOLOGY_CENTERS.length; index += 1) {
+    const center = LAB_AND_RADIOLOGY_CENTERS[index];
+    if (!have.has(center.id)) {
+      const gender: Gender = index % 2 === 0 ? 'male' : 'female';
+      const owner = person(gender, index + 4);
+      const ownerPhone = specPhone(center.slot, 1);
+      const ownerId = `user-${center.id}-owner`;
+
+      await addUser({
+        id: ownerId,
+        localPhone: ownerPhone,
+        kind: 'owner',
+        firstName: owner.first,
+        lastName: owner.last,
+        gender,
+        passwordHash,
+      });
+      await addClinic({
+        id: center.id,
+        name: center.name,
+        localPhone: ownerPhone,
+        specialty: center.specialty,
+        ownerId,
+        fee: center.fee,
+      });
+      await addMembership(ownerId, center.id, 'admin');
+      await addMembership(ownerId, center.id, 'doctor');
+      await addDoctor({
+        id: ownerId,
+        clinicId: center.id,
+        clinicName: center.name,
+        localPhone: ownerPhone,
+        firstName: owner.first,
+        lastName: owner.last,
+        specialty: center.specialty,
+        gender,
+        years: 7 + (index % 6),
+      });
+    }
+
+    await db.query(`UPDATE clinics SET street = $2, street_ar = $2, photo_urls = $3, updated_at = now() WHERE id = $1`, [
+      center.id,
+      center.street,
+      JSON.stringify(clinicCoverList(center.id, center.specialty)),
+    ]);
+  }
+}
+
 const calledDirectly = process.argv[1]?.replace(/\\/g, '/').endsWith('demo-clinics.ts');
 if (calledDirectly) {
   const { migrate } = await import('./db.js');
   await migrate();
   await seedDemoClinics({ force: true });
+  await seedDemoLabsAndRadiology();
   const counts = await db.query<{ clinics: number; users: number; appointments: number; visits: number }>(
     `SELECT
        (SELECT count(*)::int FROM clinics) AS clinics,

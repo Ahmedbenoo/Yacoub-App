@@ -15,6 +15,7 @@ import { formatNursingPriceRange, isNursingServiceId, quoteNursingServices } fro
 import { DateCalendarField } from '@/shared/components/form/DateCalendarField';
 import { FormInput } from '@/shared/components/form/FormInput';
 import { TimePickerField } from '@/shared/components/form/TimePickerField';
+import { AvailabilityNotice } from '@/features/nursing/components/AvailabilityNotice';
 import { Header } from '@/shared/components/layout/Header';
 import { Screen } from '@/shared/components/layout/Screen';
 import { Button } from '@/shared/components/ui/Button';
@@ -36,7 +37,8 @@ export function PatientNursingCompleteScreen() {
   const { t: tv } = useTranslation('validation');
   const { rowStyle } = useLayoutDirection();
   const user = useAuthStore((s) => s.user);
-  const params = useLocalSearchParams<{ services?: string | string[] }>();
+  const params = useLocalSearchParams<{ services?: string | string[]; nurseUserId?: string | string[] }>();
+  const nurseUserId = Array.isArray(params.nurseUserId) ? params.nurseUserId[0] : params.nurseUserId;
   const serviceIds = readServicesParam(params.services);
   const quote = quoteNursingServices(serviceIds);
   const createRequest = useCreateNursingRequestMutation();
@@ -81,6 +83,7 @@ export function PatientNursingCompleteScreen() {
         serviceIds,
         address: data.address,
         scheduledAt: `${data.date} ${data.time}`,
+        preferredNurseUserId: nurseUserId || undefined,
       },
       { onSuccess: () => router.replace('/(patient)/nursing' as never) },
     );
@@ -103,6 +106,7 @@ export function PatientNursingCompleteScreen() {
             </Text>
           </View>
         ) : null}
+        <AvailabilityNotice kind="nurse" />
 
         <View className="gap-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
           <FormInput control={control} name="address" label={t('address')} />

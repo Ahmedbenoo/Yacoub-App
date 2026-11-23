@@ -10,6 +10,7 @@ import type { HomeVisitRequest } from '@/shared/types/models/home-visit';
 
 const STATUS_VARIANT = {
   [HomeVisitStatus.REQUESTED]: 'warning',
+  [HomeVisitStatus.ASSIGNED]: 'info',
   [HomeVisitStatus.ACCEPTED]: 'info',
   [HomeVisitStatus.COMPLETED]: 'success',
 } as const;
@@ -34,6 +35,11 @@ export function HomeVisitSummary({ request }: { request: HomeVisitRequest }) {
       {request.notes ? (
         <Text variant="bodySm" muted>
           {request.notes}
+        </Text>
+      ) : null}
+      {request.preferredDoctorName ? (
+        <Text variant="bodySm" muted>
+          {t('chosenDoctor')}: {request.preferredDoctorName}
         </Text>
       ) : null}
       {request.doctorName ? (

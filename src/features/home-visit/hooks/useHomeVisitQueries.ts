@@ -51,6 +51,37 @@ export function useDoctorHomeVisitsQuery(doctorId?: string) {
   });
 }
 
+export function useAdminHomeVisitsQuery() {
+  return useQuery({
+    queryKey: queryKeys.homeVisits.list('admin'),
+    queryFn: () => homeVisitService.listForAdmin(),
+  });
+}
+
+export function useHomeVisitSuggestionsQuery(id?: string) {
+  return useQuery({
+    queryKey: queryKeys.homeVisits.suggestions(id ?? ''),
+    queryFn: () => homeVisitService.suggestions(id!),
+    enabled: Boolean(id),
+  });
+}
+
+export function useConfirmHomeVisitMutation() {
+  const invalidate = useInvalidateHomeVisits();
+  const { t } = useTranslation('homeVisit');
+  return useMutation({
+    mutationFn: ({ id, doctorId }: { id: string; doctorId?: string }) => homeVisitService.confirm(id, doctorId),
+    onSuccess: async () => {
+      await invalidate();
+      Toast.show({ type: 'success', text1: t('toast.assigned') });
+    },
+    onError: (error) => {
+      const apiError = normalizeApiError(error);
+      Toast.show({ type: 'error', text1: t('toast.failed'), text2: apiError.message });
+    },
+  });
+}
+
 export function useHomeVisitQuery(id: string) {
   return useQuery({
     queryKey: queryKeys.homeVisits.detail(id),

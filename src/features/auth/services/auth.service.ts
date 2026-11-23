@@ -74,7 +74,7 @@ export const authService = {
     if (env.useMockApi && token.startsWith('mock-')) {
       return mockAuthService.getMe(token);
     }
-    const response = await apiClient.get<ApiResponse<User>>(endpoints.auth.me);
+    const response = await apiClient.get<ApiResponse<User>>(endpoints.auth.me, { timeout: 4000 });
     return response.data.data;
   },
 

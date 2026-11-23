@@ -63,11 +63,13 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
     const requestUrl = originalRequest?.url;
 
+    const hasSession = Boolean(getAuthToken() || useAuthStore.getState().refreshToken);
     if (
       error.response?.status === 401 &&
       originalRequest &&
       !originalRequest._retry &&
-      !isAuthPath(requestUrl)
+      !isAuthPath(requestUrl) &&
+      hasSession
     ) {
       originalRequest._retry = true;
 

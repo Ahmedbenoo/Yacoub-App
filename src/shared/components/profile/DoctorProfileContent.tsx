@@ -195,7 +195,7 @@ export function DoctorProfileContent({
           value={t('doctors.years', { years: doctor.yearsExperience })}
         />
         <ContactRow icon="clinic" label={t('doctors.branch')} value={branchLabel} />
-        {doctor.phone ? (
+        {doctor.phone && doctor.offersHomeVisits !== true ? (
           <ContactRow icon="phone" label={t('doctors.phone')} value={formatPhoneForDisplay(doctor.phone)} latin />
         ) : null}
         <ContactRow

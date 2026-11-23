@@ -9,7 +9,10 @@ import { useBookAppointmentMutation } from '@/features/appointments/hooks/useApp
 import { BookingAuthCard } from '@/features/auth/components/BookingAuthCard';
 import { BookingSlotPicker } from '@/features/patient/components/BookingSlotPicker';
 import { ClinicVisitPlaceCard } from '@/features/patient/components/ClinicVisitPlaceCard';
+import { useClinicDetailQuery } from '@/features/catalog/clinics/hooks/useClinicsQueries';
 import { useDoctorAvailabilityQuery, useDoctorDetailQuery } from '@/features/catalog/doctors/hooks/useDoctorsQueries';
+import { getClinicName } from '@/features/clinic/lib/formatters';
+import { facilityBookingKind } from '@/shared/catalog/clinic-specialties';
 import { formatDoctorTitle, formatSpecialty, generateBookingSlots } from '@/features/patient/lib/formatters';
 import { bookingSchema, type BookingFormData } from '@/features/patient/schemas/booking.schemas';
 import { Header } from '@/shared/components/layout/Header';
@@ -35,6 +38,7 @@ export function BookAppointmentScreen() {
 
   const { data: doctor, isLoading: doctorLoading, isError: doctorError, refetch } = useDoctorDetailQuery(id ?? '');
   const { data: availability, isLoading: availLoading } = useDoctorAvailabilityQuery(id ?? '');
+  const clinicQuery = useClinicDetailQuery(doctor?.clinicId ?? '');
   const bookMutation = useBookAppointmentMutation();
 
   const { control, handleSubmit, setValue } = useForm<BookingFormData>({
@@ -63,6 +67,10 @@ export function BookAppointmentScreen() {
     minutes: availability.slotMinutes,
     taken: availability.takenSlots,
   });
+  const facilityKind = facilityBookingKind(doctor.specialty);
+  const clinicName = clinicQuery.data ? getClinicName(clinicQuery.data, locale) : doctor.branchName;
+  const bookingTitle =
+    facilityKind === 'lab' ? t('booking.titleLab') : facilityKind === 'radiology' ? t('booking.titleRadiology') : t('booking.title');
 
   const handleSelectSlot = (scheduledAt: string) => {
     setSelectedSlot(scheduledAt);
@@ -87,32 +95,46 @@ export function BookAppointmentScreen() {
 
   return (
     <Screen scroll padded={false} className="px-5">
-      <Header showBack title={t('booking.title')} />
+      <Header showBack title={bookingTitle} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="gap-4 pb-10">
         <Card className="items-center gap-3 border-primary-600 bg-primary-600 py-6">
-          <Avatar
-            firstName={doctor.firstName}
-            lastName={doctor.lastName}
-            size="xl"
-            imageUrl={doctor.avatarUrl}
-            className="h-24 w-24 border-2 border-white"
-          />
+          {facilityKind ? (
+            <View className="h-24 w-24 items-center justify-center rounded-full border-2 border-white bg-white/15">
+              <Icon name={facilityKind === 'lab' ? 'lab' : 'radiology'} size={36} color="#FFFFFF" />
+            </View>
+          ) : (
+            <Avatar
+              firstName={doctor.firstName}
+              lastName={doctor.lastName}
+              size="xl"
+              imageUrl={doctor.avatarUrl}
+              className="h-24 w-24 border-2 border-white"
+            />
+          )}
           <View className="items-center gap-2">
             <Text variant="titleSm" className="text-center text-white">
-              {formatDoctorTitle(doctor.firstName, doctor.lastName, t)}
+              {facilityKind ? clinicName : formatDoctorTitle(doctor.firstName, doctor.lastName, t)}
             </Text>
             <Badge label={formatSpecialty(doctor.specialty, t)} className="bg-white" />
-            <View className="flex-row items-center justify-center gap-1">
-              <Icon name="location" size={14} color="#FFFFFF" />
-              <Text variant="bodySm" className="text-center text-white/90">
-                {doctor.branchName}
+            {facilityKind ? (
+              <Text variant="bodySm" className="px-4 text-center text-white/90">
+                {t('booking.facilityHint')}
               </Text>
-            </View>
+            ) : (
+              <View className="flex-row items-center justify-center gap-1">
+                <Icon name="location" size={14} color="#FFFFFF" />
+                <Text variant="bodySm" className="text-center text-white/90">
+                  {doctor.branchName}
+                </Text>
+              </View>
+            )}
           </View>
         </Card>
 
-        <ClinicVisitPlaceCard clinicId={doctor.clinicId} branchLabel={doctor.branchName} />
+        {facilityKind ? null : (
+          <ClinicVisitPlaceCard clinicId={doctor.clinicId} branchLabel={doctor.branchName} />
+        )}
 
         <Card className="gap-3">
           <Text variant="titleSm">{t('booking.selectSlot')}</Text>

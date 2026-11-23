@@ -24,7 +24,7 @@ export function PatientHomeVisitDetailScreen() {
         ) : (
           <>
             <HomeVisitSummary request={data} />
-            {data.status === HomeVisitStatus.REQUESTED ? (
+            {data.status === HomeVisitStatus.REQUESTED || data.status === HomeVisitStatus.ASSIGNED ? (
               <Text variant="bodySm" muted>
                 {t('waitingDoctor')}
               </Text>

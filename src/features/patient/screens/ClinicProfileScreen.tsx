@@ -9,6 +9,7 @@ import {
   getClinicDescription,
   getClinicName,
   getClinicStreet,
+  visibleClinicPhotos,
 } from '@/features/clinic/lib/formatters';
 import { formatRating, formatSpecialty } from '@/features/patient/lib/formatters';
 import { useClinicDetailQuery } from '@/features/catalog/clinics/hooks/useClinicsQueries';
@@ -20,14 +21,16 @@ import { ErrorState } from '@/shared/components/feedback/ErrorState';
 import { Spinner } from '@/shared/components/feedback/Spinner';
 import { Icon, type AppIconName } from '@/shared/components/ui/Icon';
 import { Text } from '@/shared/components/ui/Text';
-import { getPatientDoctorHref, useRouteIdParam } from '@/shared/navigation/routes';
+import { Button } from '@/shared/components/ui/Button';
+import { getPatientDoctorBookHref, getPatientDoctorHref, useRouteIdParam } from '@/shared/navigation/routes';
 import { useLocaleStore } from '@/shared/stores';
+import { facilityBookingKind } from '@/shared/catalog/clinic-specialties';
 import type { Clinic } from '@/shared/types/models';
 
 const HERO_HEIGHT = 280;
 
 function coverUri(clinic: Clinic): string | undefined {
-  return clinic.photoUrls?.[0] || clinic.logoUrl;
+  return visibleClinicPhotos(clinic.photoUrls)[0] || clinic.logoUrl;
 }
 
 function openClinicMap(clinic: Clinic, locale: string) {
@@ -99,7 +102,7 @@ export function ClinicProfileScreen() {
     refetch: refetchDoctors,
   } = useDoctorsQuery({ clinicId: id, allClinics: true });
 
-  if (isLoading) {
+  if (!clinic && isLoading) {
     return (
       <Screen>
         <Spinner fullScreen message={tc('loading')} />
@@ -107,7 +110,7 @@ export function ClinicProfileScreen() {
     );
   }
 
-  if (isError || !clinic) {
+  if (!clinic) {
     return (
       <Screen>
         <Header showBack />
@@ -117,7 +120,15 @@ export function ClinicProfileScreen() {
   }
 
   const doctors = doctorsData?.data ?? [];
-  const photos = clinic.photoUrls ?? [];
+  const facilityKind = facilityBookingKind(clinic.specialty);
+  const doctorsLabel =
+    facilityKind === 'radiology'
+      ? t('clinicProfile.doctorsRadiology')
+      : facilityKind === 'lab'
+        ? t('clinicProfile.doctorsLab')
+        : t('clinicProfile.doctors');
+  const facilityDoctorId = doctors[0]?.id;
+  const photos = visibleClinicPhotos(clinic.photoUrls);
   const cover = coverUri(clinic);
   const extraPhotos = photos.slice(1);
   const description = getClinicDescription(clinic, locale);
@@ -236,8 +247,16 @@ export function ClinicProfileScreen() {
               value={t('clinicProfile.feeValue', { value: clinic.consultationFee })}
             />
           ) : null}
-          <StatCell icon="doctors" label={t('clinicProfile.doctors')} value={String(doctors.length)} />
+          <StatCell icon="doctors" label={doctorsLabel} value={String(doctors.length)} />
         </View>
+        {facilityKind && facilityDoctorId ? (
+          <Button
+            title={facilityKind === 'lab' ? t('clinicProfile.bookLab') : t('clinicProfile.bookRadiology')}
+            onPress={() => router.push(getPatientDoctorBookHref(facilityDoctorId))}
+            fullWidth
+            size="lg"
+          />
+        ) : null}
 
         {description ? (
           <Text variant="bodySm" muted>
@@ -278,7 +297,7 @@ export function ClinicProfileScreen() {
           </ScrollView>
         ) : null}
 
-        <Text variant="titleSm">{t('clinicProfile.doctors')}</Text>
+        <Text variant="titleSm">{doctorsLabel}</Text>
         {doctorsLoading ? <Spinner /> : null}
         {doctorsError ? (
           <ErrorState message={t('search.error')} onRetry={() => refetchDoctors()} retryLabel={tc('retry')} />

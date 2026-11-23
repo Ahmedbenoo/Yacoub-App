@@ -122,7 +122,7 @@ export interface RegisterOwnerPayload {
   phone: string;
   gender?: 'male' | 'female';
   password: string;
-  placeKind: 'clinic' | 'center';
+  placeKind: 'clinic' | 'center' | 'lab' | 'radiology';
   placeName: string;
   clinicName?: string;
   clinicPhone?: string;

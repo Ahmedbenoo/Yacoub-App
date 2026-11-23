@@ -416,3 +416,15 @@ ALTER TABLE patient_documents ADD COLUMN IF NOT EXISTS doctor_replied_at timesta
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_platform_admin boolean NOT NULL DEFAULT false;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_blocked boolean NOT NULL DEFAULT false;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS platform_role text;
+
+ALTER TABLE nurse_profiles ADD COLUMN IF NOT EXISTS rating numeric NOT NULL DEFAULT 4.5;
+ALTER TABLE nurse_profiles ADD COLUMN IF NOT EXISTS review_count integer NOT NULL DEFAULT 0;
+ALTER TABLE nurse_profiles ADD COLUMN IF NOT EXISTS years_experience integer NOT NULL DEFAULT 5;
+ALTER TABLE nurse_profiles ADD COLUMN IF NOT EXISTS bio text;
+ALTER TABLE nurse_profiles ADD COLUMN IF NOT EXISTS gender text;
+
+ALTER TABLE nursing_requests ADD COLUMN IF NOT EXISTS preferred_nurse_user_id text;
+ALTER TABLE nursing_requests ADD COLUMN IF NOT EXISTS preferred_nurse_name text;
+
+ALTER TABLE home_visit_requests ADD COLUMN IF NOT EXISTS preferred_doctor_id text;
+ALTER TABLE home_visit_requests ADD COLUMN IF NOT EXISTS preferred_doctor_name text;

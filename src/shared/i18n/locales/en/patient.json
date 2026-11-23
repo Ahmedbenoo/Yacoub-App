@@ -147,6 +147,10 @@
     "openMap": "Map",
     "call": "Call",
     "doctors": "Clinic doctors",
+    "doctorsLab": "Lab doctors",
+    "doctorsRadiology": "Radiology center doctors",
+    "bookLab": "Book with the lab",
+    "bookRadiology": "Book with the radiology center",
     "error": "Could not load clinic profile"
   },
   "search": {
@@ -172,6 +176,11 @@
   },
   "booking": {
     "title": "Book Appointment",
+    "titleLab": "Book a lab visit",
+    "titleRadiology": "Book a radiology visit",
+    "bookLab": "Book with the lab",
+    "bookRadiology": "Book with the radiology center",
+    "facilityHint": "You book with the center directly, not a specific doctor.",
     "doctor": "Doctor",
     "selectSlot": "Select a time slot",
     "pickDay": "Day",

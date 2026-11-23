@@ -2,7 +2,7 @@ import { Image, View } from 'react-native';
 import { type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
-import { getClinicAddressLine, getClinicDescription, getClinicName } from '@/features/clinic/lib/formatters';
+import { getClinicAddressLine, getClinicDescription, getClinicName, visibleClinicPhotos } from '@/features/clinic/lib/formatters';
 import { formatRating, formatSpecialty } from '@/features/patient/lib/formatters';
 import { Card } from '@/shared/components/ui/Card';
 import { Icon } from '@/shared/components/ui/Icon';
@@ -22,7 +22,7 @@ interface ClinicCardProps {
 }
 
 function coverUri(clinic: Clinic): string | undefined {
-  return clinic.photoUrls?.[0] || clinic.logoUrl;
+  return visibleClinicPhotos(clinic.photoUrls)[0] || clinic.logoUrl;
 }
 
 export function ClinicCard({

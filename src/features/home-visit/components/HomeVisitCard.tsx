@@ -10,6 +10,7 @@ import type { HomeVisitRequest } from '@/shared/types/models/home-visit';
 
 const STATUS_VARIANT = {
   [HomeVisitStatus.REQUESTED]: 'warning',
+  [HomeVisitStatus.ASSIGNED]: 'info',
   [HomeVisitStatus.ACCEPTED]: 'info',
   [HomeVisitStatus.COMPLETED]: 'success',
 } as const;

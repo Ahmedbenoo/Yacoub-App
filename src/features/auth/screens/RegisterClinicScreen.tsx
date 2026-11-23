@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -10,7 +10,6 @@ import {
   registerOwnerSchema,
   type RegisterOwnerFormData,
 } from '@/features/auth/schemas/auth.schemas';
-import { Logo } from '@/shared/components/brand/Logo';
 import { FormInput } from '@/shared/components/form/FormInput';
 import { Header } from '@/shared/components/layout/Header';
 import { Screen } from '@/shared/components/layout/Screen';
@@ -27,7 +26,10 @@ export function RegisterClinicScreen() {
   const registerOwner = useRegisterOwnerMutation();
   const params = useLocalSearchParams<{ kind?: string | string[] }>();
   const kindParam = Array.isArray(params.kind) ? params.kind[0] : params.kind;
-  const lockedKind = kindParam === 'center' || kindParam === 'clinic' ? kindParam : null;
+  const lockedKind =
+    kindParam === 'center' || kindParam === 'clinic' || kindParam === 'lab' || kindParam === 'radiology'
+      ? kindParam
+      : null;
 
   const { control, handleSubmit, watch, setValue } = useForm<RegisterOwnerFormData>({
     resolver: zodResolver(registerOwnerSchema),
@@ -53,19 +55,45 @@ export function RegisterClinicScreen() {
   const title =
     lockedKind === 'center'
       ? t('owner.centerTitle')
-      : lockedKind === 'clinic'
-        ? t('owner.clinicTitle')
-        : t('owner.title');
+      : lockedKind === 'lab'
+        ? t('owner.labTitle')
+        : lockedKind === 'radiology'
+          ? t('owner.radiologyTitle')
+          : lockedKind === 'clinic'
+            ? t('owner.clinicTitle')
+            : t('owner.title');
+  const nameLabel =
+    placeKind === 'center'
+      ? t('owner.centerName')
+      : placeKind === 'lab'
+        ? t('owner.labName')
+        : placeKind === 'radiology'
+          ? t('owner.radiologyName')
+          : t('owner.clinicName');
+  const submitTitle =
+    placeKind === 'center'
+      ? t('owner.submitCenter')
+      : placeKind === 'lab'
+        ? t('owner.submitLab')
+        : placeKind === 'radiology'
+          ? t('owner.submitRadiology')
+          : t('owner.submit');
+  const facilitySpecialty =
+    placeKind === 'lab' ? 'Clinical Pathology' : placeKind === 'radiology' ? 'Radiology' : '  ';
 
   return (
     <Screen scroll>
-      <Header showBack />
+      <Header
+        showBack
+        title={title}
+        titleVariant="titleLg"
+        onBack={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace('/(auth)/register' as never);
+        }}
+      />
       <View className="gap-4 pb-8">
         <View className="mb-2 items-center">
-          <Logo size="md" className="mb-4" />
-          <Text variant="titleLg" className="mb-2 text-center">
-            {title}
-          </Text>
           <Text variant="body" muted className="text-center">
             {t('owner.subtitle')}
           </Text>
@@ -104,7 +132,7 @@ export function RegisterClinicScreen() {
           <FormInput
             control={control}
             name="placeName"
-            label={placeKind === 'center' ? t('owner.centerName') : t('owner.clinicName')}
+            label={nameLabel}
           />
         </Card>
 
@@ -121,7 +149,7 @@ export function RegisterClinicScreen() {
         </Card>
 
         <Button
-          title={placeKind === 'center' ? t('owner.submitCenter') : t('owner.submit')}
+          title={submitTitle}
           onPress={handleSubmit((data) =>
             registerOwner.mutate({
               firstName: data.firstName.trim(),
@@ -134,10 +162,10 @@ export function RegisterClinicScreen() {
               placeName: data.placeName.trim(),
               clinicPhone: data.phone.trim(),
               practices: data.practices,
-              street: '  ',
-              city: '  ',
-              specialty: '  ',
-              openingHours: '  ',
+              street: placeKind === 'lab' || placeKind === 'radiology' ? 'القاهرة' : '  ',
+              city: placeKind === 'lab' || placeKind === 'radiology' ? 'القاهرة' : '  ',
+              specialty: facilitySpecialty,
+              openingHours: placeKind === 'lab' || placeKind === 'radiology' ? '٩ صباحاً – ٥ مساءً' : '  ',
               consultationFee: 0,
             }),
           )}

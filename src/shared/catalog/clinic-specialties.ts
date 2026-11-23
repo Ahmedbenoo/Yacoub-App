@@ -88,3 +88,10 @@ export function isHomeVisitSpecialty(value: string): boolean {
   const match = findClinicSpecialty(value);
   return Boolean(match && (HOME_VISIT_SPECIALTY_IDS as readonly string[]).includes(match.id));
 }
+
+export function facilityBookingKind(specialty?: string | null): 'lab' | 'radiology' | null {
+  const id = findClinicSpecialty(specialty ?? '')?.id;
+  if (id === 'clinicalPathology') return 'lab';
+  if (id === 'radiology') return 'radiology';
+  return null;
+}

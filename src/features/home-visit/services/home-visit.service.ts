@@ -5,6 +5,7 @@ import { mockHomeVisitService } from '@/shared/api/mock/home-visits.mock';
 import { getAuthToken } from '@/shared/stores';
 import type { ApiResponse } from '@/shared/types/models';
 import type { AcceptHomeVisitPayload, CreateHomeVisitPayload, HomeVisitRequest } from '@/shared/types/models/home-visit';
+import type { StaffSuggestionSet } from '@/shared/types/models/nursing';
 
 function usesRealSession(): boolean {
   const token = getAuthToken();
@@ -28,6 +29,12 @@ export const homeVisitService = {
     return response.data.data;
   },
 
+  listForAdmin: async (): Promise<HomeVisitRequest[]> => {
+    if (!usesRealSession()) return mockHomeVisitService.listForPatient('admin');
+    const response = await apiClient.get<ApiResponse<HomeVisitRequest[]>>(endpoints.homeVisits.requests);
+    return response.data.data;
+  },
+
   getRequest: async (id: string): Promise<HomeVisitRequest> => {
     if (!usesRealSession()) return mockHomeVisitService.getRequest(id);
     const response = await apiClient.get<ApiResponse<HomeVisitRequest>>(endpoints.homeVisits.request(id));
@@ -37,6 +44,28 @@ export const homeVisitService = {
   createRequest: async (payload: CreateHomeVisitPayload): Promise<HomeVisitRequest> => {
     if (!usesRealSession()) return mockHomeVisitService.createRequest(payload);
     const response = await apiClient.post<ApiResponse<HomeVisitRequest>>(endpoints.homeVisits.requests, payload);
+    return response.data.data;
+  },
+
+  suggestions: async (id: string): Promise<StaffSuggestionSet> => {
+    if (!usesRealSession()) return mockHomeVisitService.suggestions(id);
+    const response = await apiClient.get<ApiResponse<StaffSuggestionSet>>(endpoints.homeVisits.suggestions(id));
+    return response.data.data;
+  },
+
+  confirm: async (id: string, doctorId?: string): Promise<HomeVisitRequest> => {
+    if (!usesRealSession()) return mockHomeVisitService.confirm(id, doctorId);
+    const response = await apiClient.post<ApiResponse<HomeVisitRequest>>(endpoints.homeVisits.confirm(id), {
+      doctorId,
+    });
+    return response.data.data;
+  },
+
+  assign: async (id: string, doctorId: string): Promise<HomeVisitRequest> => {
+    if (!usesRealSession()) return mockHomeVisitService.assign(id, doctorId);
+    const response = await apiClient.post<ApiResponse<HomeVisitRequest>>(endpoints.homeVisits.assign(id), {
+      doctorId,
+    });
     return response.data.data;
   },
 

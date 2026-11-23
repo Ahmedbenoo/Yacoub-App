@@ -98,6 +98,214 @@ const mockClinics: Clinic[] = [
     createdAt: now,
     updatedAt: now,
   },
+  {
+    id: 'clinic-spec-lab-nour',
+    clinicId: 'clinic-spec-lab-nour',
+    name: 'Al Nour Lab',
+    nameAr: 'معمل النور للتحاليل',
+    slug: 'clinic-spec-lab-nour',
+    phone: '+201571001601',
+    email: '',
+    address: {
+      street: 'Nasr City',
+      streetAr: 'مدينة نصر',
+      city: 'Cairo',
+      cityAr: 'القاهرة',
+      country: 'Egypt',
+      countryAr: 'مصر',
+    },
+    isActive: true,
+    specialty: 'Clinical Pathology',
+    consultationFee: 180,
+    openingHours: '٩ صباحاً – ٥ مساءً',
+    rating: 4.6,
+    reviewCount: 42,
+    photoUrls: ['https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=900&q=80'],
+    createdAt: now,
+    updatedAt: now,
+  },
+  {
+    id: 'clinic-spec-lab-shifa',
+    clinicId: 'clinic-spec-lab-shifa',
+    name: 'Al Shifa Lab',
+    nameAr: 'معمل الشفاء',
+    slug: 'clinic-spec-lab-shifa',
+    phone: '+201571001621',
+    email: '',
+    address: {
+      street: 'Heliopolis',
+      streetAr: 'مصر الجديدة',
+      city: 'Cairo',
+      cityAr: 'القاهرة',
+      country: 'Egypt',
+      countryAr: 'مصر',
+    },
+    isActive: true,
+    specialty: 'Clinical Pathology',
+    consultationFee: 200,
+    openingHours: '٩ صباحاً – ٥ مساءً',
+    rating: 4.5,
+    reviewCount: 31,
+    photoUrls: ['https://images.unsplash.com/photo-1579154204601-01588f351e67?auto=format&fit=crop&w=900&q=80'],
+    createdAt: now,
+    updatedAt: now,
+  },
+  {
+    id: 'clinic-spec-lab-borg',
+    clinicId: 'clinic-spec-lab-borg',
+    name: 'Al Borg Lab',
+    nameAr: 'معمل البرج',
+    slug: 'clinic-spec-lab-borg',
+    phone: '+201571001641',
+    email: '',
+    address: {
+      street: 'Maadi',
+      streetAr: 'المعادي',
+      city: 'Cairo',
+      cityAr: 'القاهرة',
+      country: 'Egypt',
+      countryAr: 'مصر',
+    },
+    isActive: true,
+    specialty: 'Clinical Pathology',
+    consultationFee: 250,
+    openingHours: '٩ صباحاً – ٥ مساءً',
+    rating: 4.8,
+    reviewCount: 88,
+    photoUrls: ['https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=900&q=80'],
+    createdAt: now,
+    updatedAt: now,
+  },
+  {
+    id: 'clinic-spec-lab-mokhtabar',
+    clinicId: 'clinic-spec-lab-mokhtabar',
+    name: 'Al Mokhtabar Lab',
+    nameAr: 'معمل المختبر',
+    slug: 'clinic-spec-lab-mokhtabar',
+    phone: '+201571001661',
+    email: '',
+    address: {
+      street: 'Downtown',
+      streetAr: 'وسط البلد',
+      city: 'Cairo',
+      cityAr: 'القاهرة',
+      country: 'Egypt',
+      countryAr: 'مصر',
+    },
+    isActive: true,
+    specialty: 'Clinical Pathology',
+    consultationFee: 220,
+    openingHours: '٩ صباحاً – ٥ مساءً',
+    rating: 4.7,
+    reviewCount: 64,
+    photoUrls: ['https://images.unsplash.com/photo-1532187863486-abf9dbad1b69?auto=format&fit=crop&w=900&q=80'],
+    createdAt: now,
+    updatedAt: now,
+  },
+  {
+    id: 'clinic-spec-radio-nour',
+    clinicId: 'clinic-spec-radio-nour',
+    name: 'Al Nour Radiology',
+    nameAr: 'مركز النور للأشعة',
+    slug: 'clinic-spec-radio-nour',
+    phone: '+201571001681',
+    email: '',
+    address: {
+      street: 'Nasr City',
+      streetAr: 'مدينة نصر',
+      city: 'Cairo',
+      cityAr: 'القاهرة',
+      country: 'Egypt',
+      countryAr: 'مصر',
+    },
+    isActive: true,
+    specialty: 'Radiology',
+    consultationFee: 400,
+    openingHours: '٩ صباحاً – ٥ مساءً',
+    rating: 4.6,
+    reviewCount: 39,
+    photoUrls: ['https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=900&q=80'],
+    createdAt: now,
+    updatedAt: now,
+  },
+  {
+    id: 'clinic-spec-radio-shorouk',
+    clinicId: 'clinic-spec-radio-shorouk',
+    name: 'Al Shorouk MRI',
+    nameAr: 'مركز الشروق للرنين',
+    slug: 'clinic-spec-radio-shorouk',
+    phone: '+201571001701',
+    email: '',
+    address: {
+      street: 'El Shorouk',
+      streetAr: 'الشروق',
+      city: 'Cairo',
+      cityAr: 'القاهرة',
+      country: 'Egypt',
+      countryAr: 'مصر',
+    },
+    isActive: true,
+    specialty: 'Radiology',
+    consultationFee: 550,
+    openingHours: '٩ صباحاً – ٥ مساءً',
+    rating: 4.8,
+    reviewCount: 52,
+    photoUrls: ['https://images.unsplash.com/photo-1530497610245-94d3c16cda28?auto=format&fit=crop&w=900&q=80'],
+    createdAt: now,
+    updatedAt: now,
+  },
+  {
+    id: 'clinic-spec-radio-asema',
+    clinicId: 'clinic-spec-radio-asema',
+    name: 'Al Asema Radiology',
+    nameAr: 'مركز العاصمة للأشعة',
+    slug: 'clinic-spec-radio-asema',
+    phone: '+201571001721',
+    email: '',
+    address: {
+      street: 'Fifth Settlement',
+      streetAr: 'التجمع الخامس',
+      city: 'Cairo',
+      cityAr: 'القاهرة',
+      country: 'Egypt',
+      countryAr: 'مصر',
+    },
+    isActive: true,
+    specialty: 'Radiology',
+    consultationFee: 480,
+    openingHours: '٩ صباحاً – ٥ مساءً',
+    rating: 4.7,
+    reviewCount: 47,
+    photoUrls: ['https://images.unsplash.com/photo-1559757148-5c350d0d3c56?auto=format&fit=crop&w=900&q=80'],
+    createdAt: now,
+    updatedAt: now,
+  },
+  {
+    id: 'clinic-spec-radio-masr',
+    clinicId: 'clinic-spec-radio-masr',
+    name: 'Masr Ultrasound',
+    nameAr: 'مركز مصر للموجات الصوتية',
+    slug: 'clinic-spec-radio-masr',
+    phone: '+201571001741',
+    email: '',
+    address: {
+      street: 'Dokki',
+      streetAr: 'الدقي',
+      city: 'Cairo',
+      cityAr: 'القاهرة',
+      country: 'Egypt',
+      countryAr: 'مصر',
+    },
+    isActive: true,
+    specialty: 'Radiology',
+    consultationFee: 350,
+    openingHours: '٩ صباحاً – ٥ مساءً',
+    rating: 4.5,
+    reviewCount: 28,
+    photoUrls: ['https://images.unsplash.com/photo-1666214280557-f1b5022eb634?auto=format&fit=crop&w=900&q=80'],
+    createdAt: now,
+    updatedAt: now,
+  },
 ];
 
 interface ClinicOrganization {
@@ -186,15 +394,20 @@ function buildClinic(input: {
     id,
     clinicId: id,
     name: input.name,
+    nameAr: input.name,
     slug: id,
     phone: input.phone,
     email: '',
     address: {
       street: input.street,
+      streetAr: input.street,
       city: input.city,
+      cityAr: input.city,
       country: 'Egypt',
+      countryAr: 'مصر',
     },
     isActive: true,
+    approvalStatus: 'approved',
     specialty: input.specialty,
     openingHours: input.openingHours?.trim() || undefined,
     consultationFee: input.consultationFee,
@@ -208,7 +421,7 @@ function buildClinic(input: {
 
 export function createOwnedPlace(input: {
   ownerUserId: string;
-  placeKind: 'clinic' | 'center';
+  placeKind: 'clinic' | 'center' | 'lab' | 'radiology';
   placeName: string;
   clinicName?: string;
   phone: string;
@@ -304,6 +517,8 @@ export function updateClinicListing(
     coverUrl?: string;
     replacePhotoIndex?: number;
     replacePhotoUrl?: string;
+    removePhotoIndex?: number;
+    clearLogo?: boolean;
     street?: string;
     city?: string;
     specialty?: string;
@@ -325,6 +540,13 @@ export function updateClinicListing(
       clinic.photoUrls = photos;
     }
   }
+  if (patch.removePhotoIndex != null) {
+    const photos = [...(clinic.photoUrls ?? [])];
+    if (patch.removePhotoIndex >= 0 && patch.removePhotoIndex < photos.length) {
+      clinic.photoUrls = photos.filter((_, index) => index !== patch.removePhotoIndex);
+    }
+  }
+  if (patch.clearLogo) clinic.logoUrl = undefined;
   if (patch.coverUrl) {
     const photos = clinic.photoUrls ?? [];
     clinic.photoUrls = photos.length ? [patch.coverUrl, ...photos.slice(1)] : [patch.coverUrl];
@@ -341,6 +563,22 @@ export function setClinicLogo(clinicId: string, logoUrl: string): Clinic {
   return clinic;
 }
 
+export function searchClinicsSync(filters: ClinicFilters = {}): PaginatedResponse<Clinic> {
+  const filtered = filterClinics(filters);
+  const page = filters.page ?? 1;
+  const limit = filters.limit ?? 20;
+  const start = (page - 1) * limit;
+  return {
+    data: filtered.slice(start, start + limit),
+    meta: {
+      page,
+      limit,
+      total: filtered.length,
+      totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
+    },
+  };
+}
+
 export const mockClinicsService = {
   async listForUser(userId: string): Promise<Clinic[]> {
     await sleep(300);
@@ -349,25 +587,10 @@ export const mockClinicsService = {
   },
 
   async search(filters: ClinicFilters = {}): Promise<PaginatedResponse<Clinic>> {
-    await sleep(400);
-    const filtered = filterClinics(filters);
-    const page = filters.page ?? 1;
-    const limit = filters.limit ?? 20;
-    const start = (page - 1) * limit;
-
-    return {
-      data: filtered.slice(start, start + limit),
-      meta: {
-        page,
-        limit,
-        total: filtered.length,
-        totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
-      },
-    };
+    return searchClinicsSync(filters);
   },
 
   async getById(id: string): Promise<Clinic | null> {
-    await sleep(200);
     return mockClinics.find((clinic) => clinic.id === id) ?? null;
   },
 

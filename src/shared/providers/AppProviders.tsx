@@ -85,7 +85,10 @@ function AppBootstrap({ children }: { children: ReactNode }) {
 
         const { isAuthenticated } = useAuthStore.getState();
         if (isAuthenticated) {
-          await validateSession();
+          await Promise.race([
+            validateSession(),
+            new Promise<void>((resolve) => setTimeout(resolve, 4000)),
+          ]);
         }
 
         await warmHomeCatalog();

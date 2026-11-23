@@ -11,13 +11,21 @@ import { useResolvedColorScheme } from '@/shared/hooks/useTheme';
 
 interface HeaderProps {
   title?: string;
+  titleVariant?: 'titleSm' | 'titleMd' | 'titleLg';
   showBack?: boolean;
   onBack?: () => void;
   rightAction?: React.ReactNode;
   className?: string;
 }
 
-export function Header({ title, showBack = false, onBack, rightAction, className }: HeaderProps) {
+export function Header({
+  title,
+  titleVariant = 'titleSm',
+  showBack = false,
+  onBack,
+  rightAction,
+  className,
+}: HeaderProps) {
   const router = useRouter();
   const { t } = useTranslation('common');
   const colorScheme = useResolvedColorScheme();
@@ -56,7 +64,7 @@ export function Header({ title, showBack = false, onBack, rightAction, className
         </View>
 
         {title ? (
-          <Text variant="titleSm" className="flex-1 text-center" numberOfLines={1}>
+          <Text variant={titleVariant} className="flex-1 text-center" numberOfLines={1}>
             {title}
           </Text>
         ) : (

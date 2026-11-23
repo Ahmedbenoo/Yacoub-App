@@ -21,6 +21,10 @@
     "production": {
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_USE_MOCK_API": "false",
+        "EXPO_PUBLIC_API_URL": "https://yacoub-api.onrender.com/api/v1"
       }
     }
   },

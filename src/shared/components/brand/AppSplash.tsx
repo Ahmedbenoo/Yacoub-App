@@ -84,6 +84,25 @@ export function AppSplash({ onIntroComplete }: { onIntroComplete?: () => void })
       <StatusBar style="light" />
       <View style={styles.glow} />
       <View style={styles.inner}>
+        <Animated.View
+          style={[
+            styles.logoCard,
+            {
+              opacity: logoOpacity,
+              transform: [
+                {
+                  translateY: logoOpacity.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [8, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
+          <Image source={logo} style={styles.logo} resizeMode="contain" accessibilityLabel="MUNJEZ MED" />
+        </Animated.View>
+
         <View style={styles.mark}>
           <View style={styles.ring} />
           <Animated.View
@@ -111,26 +130,8 @@ export function AppSplash({ onIntroComplete }: { onIntroComplete?: () => void })
               <Image source={ecg} style={styles.ecg} resizeMode="contain" />
             </Animated.View>
           </View>
-          <Animated.View
-            style={[
-              styles.logoCard,
-              {
-                opacity: logoOpacity,
-                transform: [
-                  {
-                    translateY: logoOpacity.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [10, 0],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          >
-            <Image source={logo} style={styles.logo} resizeMode="contain" accessibilityLabel="MUNJEZ MED" />
-          </Animated.View>
         </View>
-        <Animated.Text style={[styles.word, { opacity: logoOpacity }]}>MUNJEZ MED</Animated.Text>
+
         <View style={styles.bar}>
           <Animated.View
             style={[
@@ -162,10 +163,34 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(153, 246, 228, 0.22)',
   },
   inner: {
-    width: 280,
-    maxWidth: '78%',
+    width: 300,
+    maxWidth: '88%',
     alignItems: 'center',
-    gap: 22,
+    gap: 10,
+  },
+  logoCard: {
+    zIndex: 2,
+    width: '100%',
+    alignItems: 'center',
+    backgroundColor: '#E8F3F0',
+    borderRadius: 22,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 4,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOpacity: 0.28,
+        shadowRadius: 25,
+        shadowOffset: { width: 0, height: 18 },
+      },
+      android: { elevation: 12 },
+      default: {},
+    }),
+  },
+  logo: {
+    width: '100%',
+    height: 86,
   },
   mark: {
     width: 220,
@@ -204,41 +229,13 @@ const styles = StyleSheet.create({
     width: 220,
     height: 220,
   },
-  logoCard: {
-    zIndex: 1,
-    width: 176,
-    alignItems: 'center',
-    backgroundColor: '#E8F3F0',
-    borderRadius: 22,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOpacity: 0.28,
-        shadowRadius: 25,
-        shadowOffset: { width: 0, height: 18 },
-      },
-      android: { elevation: 12 },
-      default: {},
-    }),
-  },
-  logo: {
-    width: 152,
-    height: 84,
-  },
-  word: {
-    color: 'rgba(236, 253, 245, 0.78)',
-    fontWeight: '800',
-    letterSpacing: 2.3,
-    fontSize: 13,
-  },
   bar: {
     width: '100%',
     height: 3,
     borderRadius: 99,
     backgroundColor: 'rgba(204, 251, 241, 0.16)',
     overflow: 'hidden',
+    marginTop: 12,
   },
   barFill: {
     height: '100%',

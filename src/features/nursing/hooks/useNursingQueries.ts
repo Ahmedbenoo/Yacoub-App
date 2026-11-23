@@ -52,10 +52,19 @@ export function useNursingRequestQuery(id: string) {
   });
 }
 
-export function useNursesQuery() {
+export function useNursesQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.nursing.nurses(),
     queryFn: () => nursingService.listNurses(),
+    enabled,
+  });
+}
+
+export function useNursingSuggestionsQuery(id?: string) {
+  return useQuery({
+    queryKey: queryKeys.nursing.suggestions(id ?? ''),
+    queryFn: () => nursingService.suggestions(id!),
+    enabled: Boolean(id),
   });
 }
 

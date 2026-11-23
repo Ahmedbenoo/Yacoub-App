@@ -2,8 +2,14 @@ import { randomUUID } from 'node:crypto';
 
 import bcrypt from 'bcryptjs';
 
+import { clinicCoverList } from './clinic-covers.js';
 import { db } from './db.js';
 import { sessionForUser } from './users.js';
+
+const FACILITY_SPECIALTY: Record<'lab' | 'radiology', string> = {
+  lab: 'Clinical Pathology',
+  radiology: 'Radiology',
+};
 
 function httpError(status: number, code: string, message: string): Error {
   return Object.assign(new Error(message), { status, code });
@@ -64,14 +70,14 @@ async function insertClinic(input: {
   specialty: string;
   openingHours?: string;
   consultationFee?: number;
-  placeKind: 'clinic' | 'center';
+  placeKind: 'clinic' | 'center' | 'lab' | 'radiology';
 }): Promise<string> {
   const id = `clinic-${randomUUID()}`;
   await db.query(
     `INSERT INTO clinics (
-       id, name, name_ar, slug, phone, street, city, country, country_ar, location_url, specialty,
-       opening_hours, consultation_fee, is_active, approval_status, owner_user_id, place_kind
-     ) VALUES ($1, $2, $2, $1, $3, $4, $5, 'Egypt', 'مصر', $6, $7, $8, $9, true, 'approved', $10, $11)`,
+       id, name, name_ar, slug, phone, street, street_ar, city, city_ar, country, country_ar, location_url, specialty,
+       opening_hours, consultation_fee, is_active, approval_status, owner_user_id, place_kind, photo_urls
+     ) VALUES ($1, $2, $2, $1, $3, $4, $4, $5, $5, 'Egypt', 'مصر', $6, $7, $8, $9, true, 'approved', $10, $11, $12)`,
     [
       id,
       input.name.trim(),
@@ -84,6 +90,7 @@ async function insertClinic(input: {
       input.consultationFee ?? null,
       input.ownerId,
       input.placeKind,
+      JSON.stringify(clinicCoverList(id, input.specialty)),
     ],
   );
   return id;
@@ -122,7 +129,7 @@ export async function registerOwnerAccount(input: {
   phone: string;
   gender?: 'male' | 'female';
   password: string;
-  placeKind: 'clinic' | 'center';
+  placeKind: 'clinic' | 'center' | 'lab' | 'radiology';
   placeName: string;
   clinicName?: string;
   clinicPhone?: string;
@@ -142,6 +149,9 @@ export async function registerOwnerAccount(input: {
   const firstName = input.firstName.trim();
   const lastName = input.lastName.trim();
   await insertUser({ id: userId, email, phone, password: input.password, firstName, lastName, gender });
+  const facilitySpecialty = input.placeKind === 'lab' || input.placeKind === 'radiology'
+    ? FACILITY_SPECIALTY[input.placeKind]
+    : input.specialty?.trim() || '';
   const clinicName = (input.placeKind === 'center' ? input.clinicName || input.placeName : input.placeName).trim();
   const clinicPhone = normalizePhone(input.clinicPhone || '') || phone;
   const clinicId = await insertClinic({
@@ -149,10 +159,10 @@ export async function registerOwnerAccount(input: {
     name: clinicName,
     phone: clinicPhone,
     street: input.street?.trim() || '',
-    city: input.city?.trim() || '',
+    city: input.city?.trim() || (facilitySpecialty ? 'القاهرة' : ''),
     locationUrl: input.locationUrl,
-    specialty: input.specialty?.trim() || '',
-    openingHours: input.openingHours?.trim() || undefined,
+    specialty: facilitySpecialty,
+    openingHours: input.openingHours?.trim() || (facilitySpecialty ? '٩ صباحاً – ٥ مساءً' : undefined),
     consultationFee: input.consultationFee,
     placeKind: input.placeKind,
   });
@@ -167,7 +177,7 @@ export async function registerOwnerAccount(input: {
       clinicId,
       clinicName,
       phone,
-      input.specialty?.trim() || '',
+      facilitySpecialty || input.specialty?.trim() || '',
       email,
       firstName,
       lastName,

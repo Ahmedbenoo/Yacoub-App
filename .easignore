@@ -1,8 +1,16 @@
 # Reduce EAS upload size and temp copy pressure on C:
-.expo-tmp-export/
+node_modules/
 android/
 ios/
 .expo/
 dist/
 web-build/
 *.log
+.expo-tmp-export/
+.tmp-apk-inspect/
+.tmp-nw-export/
+.tmp-nw-export-p*/
+server/uploads/
+server/data/
+server/.wwebjs_auth/
+server/.wwebjs_cache/
