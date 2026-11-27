@@ -1,9 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { UploadMedicalDocumentSheet } from '@/features/patient/components/UploadMedicalDocumentSheet';
-import { UploadRecordsCard } from '@/features/patient/components/UploadRecordsCard';
 import {
   emptyHealthProfileForm,
   HealthProfileFields,
@@ -24,15 +22,12 @@ import { Button } from '@/shared/components/ui/Button';
 import { Card } from '@/shared/components/ui/Card';
 import { Text } from '@/shared/components/ui/Text';
 import { useAuthStore } from '@/shared/stores';
-import type { MedicalDocumentKind } from '@/shared/types/models/patient';
 
 export function HealthProfileScreen() {
   const { t } = useTranslation('patient');
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const { data: profile, isLoading, isError, refetch } = useMyPatientProfileQuery();
   const updateHealth = useUpdateMyHealthProfileMutation();
-  const [uploadOpen, setUploadOpen] = useState(false);
-  const [uploadKind, setUploadKind] = useState<MedicalDocumentKind>('prescription');
   const form = useForm<HealthProfileFormValues>({
     defaultValues: emptyHealthProfileForm,
   });
@@ -72,12 +67,6 @@ export function HealthProfileScreen() {
   return (
     <Screen scroll>
       <Header showBack title={t('records.subtitle')} />
-      <UploadRecordsCard
-        onPick={(kind) => {
-          setUploadKind(kind);
-          setUploadOpen(true);
-        }}
-      />
       <Card className="mb-4 gap-3">
         <Text variant="bodySm" muted>
           {t('profile.healthHint')}
@@ -90,11 +79,6 @@ export function HealthProfileScreen() {
           fullWidth
         />
       </Card>
-      <UploadMedicalDocumentSheet
-        visible={uploadOpen}
-        initialKind={uploadKind}
-        onClose={() => setUploadOpen(false)}
-      />
     </Screen>
   );
 }

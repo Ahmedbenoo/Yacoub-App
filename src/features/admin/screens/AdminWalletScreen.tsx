@@ -6,9 +6,9 @@ import { Screen } from '@/shared/components/layout/Screen';
 
 export function AdminWalletScreen() {
   return (
-    <Screen scroll>
+    <Screen scroll className="px-5">
       <Header showBack title="المحفظة" />
-      <View className="pb-8">
+      <View className="py-4 pb-8">
         <WalletPanel mode="admin" />
       </View>
     </Screen>

@@ -288,6 +288,7 @@
         ['users', 'المستخدمين', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="3"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'],
         ['appointments', 'الحجوزات', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>'],
         ['money', 'الفلوس', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/></svg>'],
+        ['walletTopups', 'شحن المحافظ', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7"/><path d="M16 17h6v6h-6z"/><path d="M19 17v6"/></svg>'],
         ['doctors', 'الدكاترة', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>'],
         ['secretaries', 'السكرتارية', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="3"/><path d="M17 8h4"/><path d="M19 6v4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>'],
         ['nurses', 'التمريض', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.5-1 2-3 2-5a7 7 0 0 0-14 0c0 2 .5 4 2 5"/><path d="M12 13v8"/><path d="M8 18h8"/></svg>'],
@@ -453,6 +454,7 @@
               [g.appointmentsThisWeek ?? 0, 'حجوزات الأسبوع', g.appointmentsChange ?? 0, 'appointments'],
             ];
             const items = [
+              [data.walletTopupsPending ?? 0, 'طلبات شحن تنتظر موافقة', 'walletTopups', 'pending'],
               [data.users, 'كل المستخدمين', 'users'],
               [data.clinicsOnly ?? 0, 'كل العيادات', 'clinics', 'clinic'],
               [data.centers ?? 0, 'كل المراكز', 'clinics', 'center'],
@@ -481,7 +483,7 @@
                 ${chart('حجوزات', g.appointmentsDaily || [])}
               </div>
               <h2>حجم التطبيق</h2>
-              <div class="stats">${items.map(([n, l, go, kind]) => `<div class="stat" data-go="${go}"${kind ? ` data-status="${kind}"` : ''}><b>${n}</b><span>${l}</span></div>`).join('')}</div>`;
+              <div class="stats">${items.map(([n, l, go, kind]) => `<div class="stat" data-go="${go}"${kind !== undefined ? ` data-status="${kind}"` : ''}><b>${n}</b><span>${l}</span></div>`).join('')}</div>`;
             return;
           }
           if (tab === 'clinics') {
@@ -660,6 +662,37 @@
               </tr>`).join('')}</tbody></table>`;
             return;
           }
+          if (tab === 'walletTopups') {
+            if (!fromSearch) {
+              toolbar(`${searchBox('اسم أو موبايل أو عيادة')}
+              ${statusTabs([
+                ['pending', 'قيد المراجعة'],
+                ['approved', 'موافق عليها'],
+                ['rejected', 'مرفوضة'],
+                ['all', 'الكل'],
+              ])}`);
+              bindSearch();
+            }
+            const rows = await api('/wallet-topups?status=' + encodeURIComponent(status || 'pending') + '&q=' + encodeURIComponent(q));
+            if (seq !== searchSeq) return;
+            if (!rows.length) { content.innerHTML = '<div class="empty">لا توجد طلبات شحن</div>'; return; }
+            const kindLabel = (k) => (k === 'clinic' ? 'عيادة' : 'مريض');
+            content.innerHTML = `<table><thead><tr><th>الطلب</th><th>المبلغ</th><th>النوع</th><th>الحالة</th><th></th></tr></thead><tbody>${rows.map((row) => `
+              <tr>
+                <td><b>${row.name || '—'}</b><div class="sub">${fmt(row.createdAt)} · من ${row.senderNumber || ''}<br>${row.userPhone || ''}</div></td>
+                <td>${row.amount} ج.م<div class="sub">${row.method || ''}</div></td>
+                <td>${kindLabel(row.kind)}<div class="sub">${row.clinicName || ''}</div></td>
+                <td>${statusTag(row.status)}</td>
+                <td class="actions">
+                  ${row.receiptUrl ? `<a class="btn ghost" href="${row.receiptUrl}" target="_blank" rel="noreferrer">إيصال</a>` : ''}
+                  ${row.status === 'pending'
+                    ? `<button class="btn ok" data-act="/wallet-topups/${row.id}/approve" data-msg="اعتماد الشحن وإضافة ${row.amount} ج.م للرصيد؟">موافقة</button>
+                       <button class="btn danger" data-act="/wallet-topups/${row.id}/reject" data-msg="رفض طلب الشحن؟">رفض</button>`
+                    : ''}
+                </td>
+              </tr>`).join('')}</tbody></table>`;
+            return;
+          }
           if (tab === 'money') {
             toolbar('');
             const data = await api('/invoices');
@@ -715,7 +748,7 @@
         if (!id) return;
         tab = id;
         q = '';
-        status = '';
+        status = id === 'walletTopups' ? 'pending' : '';
         showApp();
       });
       document.getElementById('content').addEventListener('click', async (event) => {

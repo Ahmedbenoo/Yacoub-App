@@ -17,6 +17,7 @@ import { useDoctorsQuery } from '@/features/catalog/doctors/hooks/useDoctorsQuer
 import { Header } from '@/shared/components/layout/Header';
 import { Screen } from '@/shared/components/layout/Screen';
 import { nativeLayoutMatchesLocale, useLayoutDirection } from '@/shared/hooks/useLayoutDirection';
+import { useResolvedColorScheme } from '@/shared/hooks/useTheme';
 import { ErrorState } from '@/shared/components/feedback/ErrorState';
 import { Spinner } from '@/shared/components/feedback/Spinner';
 import { Icon, type AppIconName } from '@/shared/components/ui/Icon';
@@ -67,19 +68,28 @@ function ActionChip({
 }
 
 function StatCell({ icon, label, value }: { icon: AppIconName; label: string; value: string }) {
+  const isDark = useResolvedColorScheme() === 'dark';
   return (
     <View
-      className="flex-row items-center gap-3 rounded-[20px] bg-white px-4 dark:bg-slate-800"
-      style={{ paddingVertical: 8 }}
+      className="flex-row items-center gap-3 rounded-[20px] px-4"
+      style={{
+        paddingVertical: 8,
+        backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+      }}
     >
-      <View className="h-10 w-10 items-center justify-center rounded-2xl bg-[#CCFBF1] dark:bg-primary-900/40">
-        <Icon name={icon} size={18} color="#0F766E" />
+      <View
+        className="h-10 w-10 items-center justify-center rounded-2xl"
+        style={{ backgroundColor: isDark ? 'rgba(19, 78, 74, 0.45)' : '#CCFBF1' }}
+      >
+        <Icon name={icon} size={18} color="#0D9488" />
       </View>
       <View className="min-w-0 flex-1 gap-0.5">
-        <Text variant="caption" muted>
+        <Text variant="caption" muted={false} style={{ color: isDark ? '#94A3B8' : '#64748B' }}>
           {label}
         </Text>
-        <Text variant="label">{value}</Text>
+        <Text variant="label" style={{ color: isDark ? '#F8FAFC' : '#0F172A' }}>
+          {value}
+        </Text>
       </View>
     </View>
   );

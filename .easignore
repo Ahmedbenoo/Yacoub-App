@@ -10,6 +10,7 @@ web-build/
 .tmp-apk-inspect/
 .tmp-nw-export/
 .tmp-nw-export-p*/
+server/node_modules/
 server/uploads/
 server/data/
 server/.wwebjs_auth/

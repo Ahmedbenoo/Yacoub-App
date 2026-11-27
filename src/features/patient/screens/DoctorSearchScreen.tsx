@@ -43,14 +43,32 @@ function specialtyMatches(value: string | undefined, selected: string) {
   return Boolean(left && right && left.id === right.id);
 }
 
-function clinicOffersSpecialty(clinic: Clinic, specialty: string, doctors: DoctorProfile[]) {
-  if (specialtyMatches(clinic.specialty, specialty)) return true;
-
+function doctorWorksAtClinic(doctor: DoctorProfile, clinic: Clinic, locale: string) {
+  if (doctor.isActive === false) return false;
   const branchName = branchNameForClinic(clinic.id);
+  if (branchName) return doctor.branchName === branchName;
+  if (doctor.clinicId === clinic.id) return true;
+  return Boolean(doctor.clinicName && doctor.clinicName === getClinicName(clinic, locale));
+}
+
+function clinicOffersSpecialty(clinic: Clinic, specialty: string, doctors: DoctorProfile[], locale: string) {
+  if (specialtyMatches(clinic.specialty, specialty)) return true;
+  return doctors.some(
+    (doctor) => specialtyMatches(doctor.specialty, specialty) && doctorWorksAtClinic(doctor, clinic, locale),
+  );
+}
+
+function clinicMatchesSearch(clinic: Clinic, query: string, doctors: DoctorProfile[], locale: string) {
+  if (!query) return true;
+  const name = getClinicName(clinic, locale).toLowerCase();
+  const street = getClinicStreet(clinic, locale).toLowerCase();
+  const city = getClinicAddressLine(clinic, locale).toLowerCase();
+  if (name.includes(query) || street.includes(query) || city.includes(query)) return true;
+  if ((clinic.specialty ?? '').toLowerCase().includes(query)) return true;
   return doctors.some((doctor) => {
-    if (doctor.isActive === false || !specialtyMatches(doctor.specialty, specialty)) return false;
-    if (branchName) return doctor.branchName === branchName;
-    return doctor.clinicId === clinic.id;
+    if (!doctorWorksAtClinic(doctor, clinic, locale)) return false;
+    const doctorName = `${doctor.firstName} ${doctor.lastName}`.toLowerCase();
+    return doctorName.includes(query) || (doctor.specialty ?? '').toLowerCase().includes(query);
   });
 }
 
@@ -98,56 +116,57 @@ export function DoctorSearchScreen() {
     );
   }, [catalogSpecialties, mode, specialty]);
   const clinicsQuery = useClinicsSearchQuery({
-    search: search.trim() || undefined,
     limit: 50,
   });
   const doctorsQuery = useDoctorsQuery({
-    search: mode === 'doctors' ? search : undefined,
-    specialty: mode === 'doctors' ? specialty : undefined,
-    limit: 50,
+    limit: 80,
   });
   const facilitySpecialty =
     mode === 'labs' ? LABS_SPECIALTY : mode === 'radiology' ? RADIOLOGY_SPECIALTY : undefined;
-  const needsDoctorsForClinics = mode === 'clinics';
+  const needsDoctorsForClinics = mode === 'clinics' || Boolean(facilitySpecialty);
   const clinics = useMemo(() => {
     const all = clinicsQuery.data?.data ?? [];
     const doctors = doctorsQuery.data?.data ?? [];
+    const query = search.trim().toLowerCase();
     if (facilitySpecialty) {
-      const matched = all.filter((clinic) => clinicOffersSpecialty(clinic, facilitySpecialty, doctors));
+      const matched = all.filter(
+        (clinic) =>
+          clinicOffersSpecialty(clinic, facilitySpecialty, doctors, locale) &&
+          clinicMatchesSearch(clinic, query, doctors, locale),
+      );
       if (matched.length > 0) return matched;
-      return searchClinicsSync({ limit: 50 }).data.filter((clinic) =>
-        clinicOffersSpecialty(clinic, facilitySpecialty, []),
+      return searchClinicsSync({ limit: 50 }).data.filter(
+        (clinic) =>
+          clinicOffersSpecialty(clinic, facilitySpecialty, [], locale) &&
+          clinicMatchesSearch(clinic, query, [], locale),
       );
     }
     if (mode !== 'clinics') return all;
-    const query = search.trim().toLowerCase();
     return all.filter((clinic) => {
       if (specialtyMatches(clinic.specialty, LABS_SPECIALTY)) return false;
       if (specialtyMatches(clinic.specialty, RADIOLOGY_SPECIALTY)) return false;
-      if (specialty && !clinicOffersSpecialty(clinic, specialty, doctors)) return false;
-      if (!query) return true;
-      const name = getClinicName(clinic, locale).toLowerCase();
-      const street = getClinicStreet(clinic, locale).toLowerCase();
-      const city = getClinicAddressLine(clinic, locale).toLowerCase();
-      if (name.includes(query) || street.includes(query) || city.includes(query)) return true;
-      const branchName = branchNameForClinic(clinic.id);
-      return doctors.some((doctor) => {
-        if (doctor.isActive === false) return false;
-        const atClinic = branchName ? doctor.branchName === branchName : doctor.clinicId === clinic.id;
-        if (!atClinic) return false;
-        const doctorName = `${doctor.firstName} ${doctor.lastName}`.toLowerCase();
-        return doctorName.includes(query) || doctor.specialty.toLowerCase().includes(query);
-      });
+      if (specialty && !clinicOffersSpecialty(clinic, specialty, doctors, locale)) return false;
+      return clinicMatchesSearch(clinic, query, doctors, locale);
     });
   }, [clinicsQuery.data?.data, doctorsQuery.data?.data, facilitySpecialty, locale, mode, search, specialty]);
 
   const doctors = useMemo(() => {
     const all = doctorsQuery.data?.data ?? [];
     if (mode !== 'doctors') return all;
-    const registered = all.filter((doctor) => isHomeVisitDoctor(doctor));
-    if (registered.length > 0) return registered;
-    return listHomeVisitCatalogDoctors(search, specialty);
-  }, [doctorsQuery.data?.data, doctorsQuery.isLoading, mode, search, specialty]);
+    const query = search.trim().toLowerCase();
+    const fromApi = all.filter((doctor) => isHomeVisitDoctor(doctor));
+    const catalog = listHomeVisitCatalogDoctors('', specialty);
+    const merged = [...fromApi];
+    for (const item of catalog) {
+      if (!merged.some((doctor) => doctor.id === item.id)) merged.push(item);
+    }
+    return merged.filter((doctor) => {
+      if (specialty && !specialtyMatches(doctor.specialty, specialty)) return false;
+      if (!query) return true;
+      const name = `${doctor.firstName} ${doctor.lastName}`.toLowerCase();
+      return name.includes(query) || (doctor.specialty ?? '').toLowerCase().includes(query);
+    });
+  }, [doctorsQuery.data?.data, mode, search, specialty]);
 
   const placeholder =
     mode === 'doctors'

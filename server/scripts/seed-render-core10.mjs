@@ -70,7 +70,7 @@ const accounts = [];
 
 const ops = await req('/ops/login', {
   method: 'POST',
-  body: { phone: '01092313486', password: PASSWORD },
+  body: { phone: '01092313496', password: PASSWORD },
 });
 const opsToken = ops.data.accessToken;
 const OLD_CLINICS = [

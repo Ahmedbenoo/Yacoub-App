@@ -35,7 +35,8 @@ export type AppIconName =
   | 'radiology'
   | 'wallet'
   | 'instapay'
-  | 'trash';
+  | 'trash'
+  | 'copy';
 
 const ICON_MAP = {
   dashboard: { ios: 'square.grid.2x2.fill', android: 'dashboard', web: 'dashboard' },
@@ -73,6 +74,7 @@ const ICON_MAP = {
   wallet: { ios: 'wallet.pass.fill', android: 'account_balance_wallet', web: 'account_balance_wallet' },
   instapay: { ios: 'bolt.fill', android: 'flash_on', web: 'flash_on' },
   trash: { ios: 'trash.fill', android: 'delete', web: 'delete' },
+  copy: { ios: 'doc.on.doc', android: 'content_copy', web: 'content_copy' },
 } as const;
 
 interface IconProps {

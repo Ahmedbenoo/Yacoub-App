@@ -97,7 +97,9 @@ apiClient.interceptors.response.use(
       message:
         payload?.error?.message ??
         payload?.message ??
-        (status === 404 ? 'Upload is not available on this server yet' : error.message) ??
+        (status === 404
+          ? 'الخدمة دي مش موجودة على السيرفر — محتاج تحديث API'
+          : error.message) ??
         'An unexpected error occurred',
       details: (payload as { details?: unknown } | undefined)?.details,
     };

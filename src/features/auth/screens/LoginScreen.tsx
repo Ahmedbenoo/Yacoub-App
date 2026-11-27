@@ -30,7 +30,7 @@ export function LoginScreen() {
     <Screen scroll>
       <View className="flex-1 justify-center py-8">
         <View className="mb-10 items-center">
-          <Logo size="xl" maxVisibleHeight={86} boxWidth={175} className="mb-3" />
+          <Logo size="xl" maxVisibleHeight={77} boxWidth={158} className="mb-3" />
           <Text variant="titleLg" className="mb-2 text-center">
             {t('login.title')}
           </Text>

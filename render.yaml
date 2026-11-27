@@ -15,3 +15,8 @@ services:
         sync: false
       - key: SEED_DEMO
         value: "true"
+      - key: OPS_ADMIN_PHONE
+        value: "01092313496"
+      # Demo/staging only — change in Render dashboard before real production.
+      - key: OPS_ADMIN_PASSWORD
+        value: "password123"

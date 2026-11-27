@@ -127,7 +127,7 @@ export function AppSplash({ onIntroComplete }: { onIntroComplete?: () => void })
                 },
               ]}
             >
-              <Image source={ecg} style={styles.ecg} resizeMode="contain" />
+              <Image source={ecg} style={styles.ecg} resizeMode="contain" tintColor="#FFFFFF" />
             </Animated.View>
           </View>
         </View>
@@ -170,12 +170,12 @@ const styles = StyleSheet.create({
   },
   logoCard: {
     zIndex: 2,
-    width: '100%',
+    alignSelf: 'center',
     alignItems: 'center',
     backgroundColor: '#E8F3F0',
-    borderRadius: 22,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     marginBottom: 4,
     ...Platform.select({
       ios: {
@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
     }),
   },
   logo: {
-    width: '100%',
+    width: 200,
     height: 86,
   },
   mark: {
@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
   barFill: {
     height: '100%',
     borderRadius: 99,
-    backgroundColor: '#5eead4',
+    backgroundColor: '#FFFFFF',
     alignSelf: 'flex-start',
   },
 });

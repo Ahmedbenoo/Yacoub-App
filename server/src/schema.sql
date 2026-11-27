@@ -428,3 +428,30 @@ ALTER TABLE nursing_requests ADD COLUMN IF NOT EXISTS preferred_nurse_name text;
 
 ALTER TABLE home_visit_requests ADD COLUMN IF NOT EXISTS preferred_doctor_id text;
 ALTER TABLE home_visit_requests ADD COLUMN IF NOT EXISTS preferred_doctor_name text;
+
+CREATE TABLE IF NOT EXISTS wallet_accounts (
+  id text PRIMARY KEY,
+  owner_kind text NOT NULL,
+  owner_id text NOT NULL,
+  balance numeric NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (owner_kind, owner_id)
+);
+
+CREATE TABLE IF NOT EXISTS wallet_topup_requests (
+  id text PRIMARY KEY,
+  kind text NOT NULL,
+  clinic_id text REFERENCES clinics(id),
+  user_id text NOT NULL REFERENCES users(id),
+  requester_name text NOT NULL DEFAULT '',
+  amount numeric NOT NULL,
+  method text NOT NULL,
+  sender_number text NOT NULL,
+  receipt_url text,
+  status text NOT NULL DEFAULT 'pending',
+  reviewed_by text REFERENCES users(id),
+  reviewed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);

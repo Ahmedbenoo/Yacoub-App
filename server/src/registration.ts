@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 
 import bcrypt from 'bcryptjs';
 
-import { clinicCoverList } from './clinic-covers.js';
 import { db } from './db.js';
 import { sessionForUser } from './users.js';
 
@@ -90,7 +89,7 @@ async function insertClinic(input: {
       input.consultationFee ?? null,
       input.ownerId,
       input.placeKind,
-      JSON.stringify(clinicCoverList(id, input.specialty)),
+      JSON.stringify([]),
     ],
   );
   return id;

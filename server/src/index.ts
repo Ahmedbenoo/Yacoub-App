@@ -140,6 +140,13 @@ import {
   updateSecretary,
 } from './staff.js';
 import { ensurePlatformAdmin, opsRouter } from './ops.js';
+import {
+  clinicWalletBalance,
+  createTopUpRequest,
+  listClinicTopUps,
+  listClinicWalletTransactions,
+  walletBalance,
+} from './wallets.js';
 import { getWhatsAppRuntimeStatus, startWhatsAppProvider } from './whatsapp/provider.js';
 
 const loginBody = z.object({
@@ -1568,6 +1575,102 @@ app.get('/api/v1/invoices/today', async (req, res) => {
     res.json({ success: true, data: await listTodayInvoices(user.id, clinicId) });
   } catch (error) {
     sendError(res, error, 'Could not load today invoices');
+  }
+});
+
+const walletTopUpBody = z.object({
+  kind: z.enum(['patient', 'clinic']),
+  clinicId: z.string().optional(),
+  amount: z.number().positive(),
+  method: z.enum(['instapay', 'wallet']),
+  senderNumber: z.string().min(8),
+  receiptUrl: z.string().min(1),
+  name: z.string().optional(),
+});
+
+app.get('/api/v1/wallets/me/balance', async (req, res) => {
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    res.json({ success: true, data: { balance: await walletBalance('user', user.id) } });
+  } catch (error) {
+    sendError(res, error, 'تعذر قراءة الرصيد');
+  }
+});
+
+app.get('/api/v1/wallets/clinic/balance', async (req, res) => {
+  const clinicId = clinicFromRequest(req, typeof req.query.clinicId === 'string' ? req.query.clinicId : undefined);
+  if (!clinicId) {
+    res.status(400).json({ code: 'VALIDATION_ERROR', message: 'العيادة مطلوبة' });
+    return;
+  }
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    res.json({ success: true, data: { balance: await clinicWalletBalance(clinicId, user.id) } });
+  } catch (error) {
+    sendError(res, error, 'تعذر قراءة رصيد العيادة');
+  }
+});
+
+app.post('/api/v1/wallets/topups', async (req, res) => {
+  const parsed = walletTopUpBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ code: 'VALIDATION_ERROR', message: 'بيانات طلب الشحن غير صحيحة' });
+    return;
+  }
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const clinicId =
+      parsed.data.kind === 'clinic'
+        ? clinicFromRequest(req, parsed.data.clinicId) || parsed.data.clinicId
+        : undefined;
+    res.status(201).json({
+      success: true,
+      data: await createTopUpRequest({
+        userId: user.id,
+        kind: parsed.data.kind,
+        clinicId,
+        name: parsed.data.name || `${user.firstName} ${user.lastName}`.trim(),
+        amount: parsed.data.amount,
+        method: parsed.data.method,
+        senderNumber: parsed.data.senderNumber,
+        receiptUrl: parsed.data.receiptUrl,
+      }),
+    });
+  } catch (error) {
+    sendError(res, error, 'تعذر إرسال طلب الشحن');
+  }
+});
+
+app.get('/api/v1/wallets/clinic/topups', async (req, res) => {
+  const clinicId = clinicFromRequest(req, typeof req.query.clinicId === 'string' ? req.query.clinicId : undefined);
+  if (!clinicId) {
+    res.status(400).json({ code: 'VALIDATION_ERROR', message: 'العيادة مطلوبة' });
+    return;
+  }
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    res.json({ success: true, data: await listClinicTopUps(clinicId, user.id) });
+  } catch (error) {
+    sendError(res, error, 'تعذر تحميل طلبات الشحن');
+  }
+});
+
+app.get('/api/v1/wallets/clinic/transactions', async (req, res) => {
+  const clinicId = clinicFromRequest(req, typeof req.query.clinicId === 'string' ? req.query.clinicId : undefined);
+  if (!clinicId) {
+    res.status(400).json({ code: 'VALIDATION_ERROR', message: 'العيادة مطلوبة' });
+    return;
+  }
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    res.json({ success: true, data: await listClinicWalletTransactions(clinicId, user.id) });
+  } catch (error) {
+    sendError(res, error, 'تعذر تحميل المعاملات');
   }
 });
 

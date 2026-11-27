@@ -317,7 +317,25 @@ export async function searchClinics(
   const like = `%${search}%`;
   const where = `is_active = true
     AND approval_status = 'approved'
-    AND ($1 = '' OR name ILIKE $2 OR name_ar ILIKE $2 OR city ILIKE $2 OR city_ar ILIKE $2)
+    AND (
+      $1 = ''
+      OR name ILIKE $2
+      OR name_ar ILIKE $2
+      OR city ILIKE $2
+      OR city_ar ILIKE $2
+      OR street ILIKE $2
+      OR street_ar ILIKE $2
+      OR id IN (
+        SELECT clinic_id FROM doctors
+        WHERE is_active = true
+          AND (
+            first_name ILIKE $2
+            OR last_name ILIKE $2
+            OR (first_name || ' ' || last_name) ILIKE $2
+            OR specialty ILIKE $2
+          )
+      )
+    )
     AND ($3 = '' OR city = $3 OR city_ar = $3)`;
   const params = [search, like, city];
   const totalResult = await db.query<{ total: number }>(

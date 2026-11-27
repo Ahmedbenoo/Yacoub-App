@@ -21,7 +21,7 @@ const SETTINGS: { title: string; subtitle: string; href: string; icon: AppIconNa
   { title: 'التقارير', subtitle: 'تقارير الفرع والحجوزات', href: '/(admin)/reports', icon: 'records' },
   { title: 'الاشتراك', subtitle: 'الباقة الحالية والأسعار', href: '/(admin)/plans', icon: 'star' },
   { title: 'الأدوار', subtitle: 'طبيب أو مدير العيادة', href: '/(admin)/roles', icon: 'doctors' },
-  { title: 'المحفظة', subtitle: 'رقم التحويل وطلبات الشحن', href: '/(admin)/wallet', icon: 'phone' },
+  { title: 'المحفظة', subtitle: 'رصيد العيادة والتحويل وطلبات الشحن', href: '/(admin)/wallet', icon: 'wallet' },
   { title: 'الفروع', subtitle: 'اختيار الفرع النشط', href: '/(admin)/active-clinic', icon: 'clinic' },
   { title: 'اللغة', subtitle: 'العربية والإنجليزية', href: '/(admin)/language', icon: 'language' },
   { title: 'المظهر', subtitle: 'فاتح أو داكن أو النظام', href: '/(admin)/theme', icon: 'sun' },

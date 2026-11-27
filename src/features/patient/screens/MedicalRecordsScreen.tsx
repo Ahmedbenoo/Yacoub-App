@@ -79,8 +79,6 @@ export function MedicalRecordsScreen() {
         {t('records.title')}
       </Text>
 
-      <UploadRecordsCard onPick={openUpload} />
-
       <Card elevated className="mb-4 overflow-hidden p-0">
         <Pressable
           accessibilityRole="button"
@@ -100,6 +98,8 @@ export function MedicalRecordsScreen() {
           <Icon name={forwardIconName} size={20} color="#94A3B8" />
         </Pressable>
       </Card>
+
+      <UploadRecordsCard onPick={openUpload} />
 
       <View className="mb-4 flex-row flex-wrap gap-2">
         {FILTERS.map((option) => (

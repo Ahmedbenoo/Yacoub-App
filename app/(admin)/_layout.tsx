@@ -30,6 +30,7 @@ export default function AdminLayout() {
       <Stack.Screen name="notification-settings" />
       <Stack.Screen name="roles" />
       <Stack.Screen name="wallet" />
+      <Stack.Screen name="wallet-transactions" />
       <Stack.Screen name="active-clinic" />
       <Stack.Screen name="language" />
       <Stack.Screen name="theme" />

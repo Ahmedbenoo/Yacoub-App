@@ -144,6 +144,13 @@ export const endpoints = {
     visitDetail: (id: string) => `/clinical/visits/${id}`,
     attachments: '/clinical/attachments',
   },
+  wallets: {
+    myBalance: '/wallets/me/balance',
+    clinicBalance: '/wallets/clinic/balance',
+    topups: '/wallets/topups',
+    clinicTopups: '/wallets/clinic/topups',
+    clinicTransactions: '/wallets/clinic/transactions',
+  },
   obgyn: {
     pregnancies: '/obgyn/pregnancies',
     pregnancy: (id: string) => `/obgyn/pregnancies/${id}`,

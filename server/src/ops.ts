@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import express from 'express';
 
-import { db } from './db.js';
+import { db, seedDemo } from './db.js';
 import { seedDemoClinics } from './demo-clinics.js';
 import {
   login,
@@ -15,6 +15,7 @@ import {
   type PlatformRole,
 } from './users.js';
 import { getWhatsAppRuntimeStatus } from './whatsapp/provider.js';
+import { approveTopUp, listTopUpsForOps, rejectTopUp } from './wallets.js';
 
 function httpError(status: number, code: string, message: string): Error {
   return Object.assign(new Error(message), { status, code });
@@ -35,10 +36,15 @@ function bearerToken(header: string | undefined): string | undefined {
   return header.slice('Bearer '.length).trim();
 }
 
-async function markPlatformRole(phone: string, role: PlatformRole): Promise<boolean> {
+async function markPlatformRole(phoneInput: string, role: PlatformRole): Promise<boolean> {
+  const phone = normalizePhone(phoneInput);
+  const last10 = phoneInput.replace(/\D/g, '').slice(-10);
   const existing = await db.query<{ id: string; platform_role: string | null }>(
-    'SELECT id, platform_role FROM users WHERE phone = $1 LIMIT 1',
-    [phone],
+    `SELECT id, platform_role FROM users
+     WHERE phone = $1
+        OR ($2 <> '' AND right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = $2)
+     LIMIT 1`,
+    [phone, last10],
   );
   if (!existing.rows[0]) return false;
   if (existing.rows[0].platform_role === 'super_admin' && role === 'admin') return true;
@@ -49,9 +55,14 @@ async function markPlatformRole(phone: string, role: PlatformRole): Promise<bool
   return true;
 }
 
+const DEMO_OPS_PHONE = '01092313496';
+const DEMO_OPS_PASSWORD = 'password123';
+
 export async function ensurePlatformAdmin(): Promise<void> {
-  const phone = normalizePhone(process.env.OPS_ADMIN_PHONE ?? '');
-  const password = process.env.OPS_ADMIN_PASSWORD?.trim();
+  const phoneRaw = (process.env.OPS_ADMIN_PHONE ?? '').trim() || (seedDemo ? DEMO_OPS_PHONE : '');
+  const phone = normalizePhone(phoneRaw);
+  const password =
+    process.env.OPS_ADMIN_PASSWORD?.trim() || (seedDemo && phoneRaw ? DEMO_OPS_PASSWORD : undefined);
   if (phone) {
     const found = await markPlatformRole(phone, 'super_admin');
     if (!found && password && password.length >= 8) {
@@ -155,6 +166,7 @@ async function overview() {
       invoices_paid: string | number;
       invoices_open: string | number;
       invoices_paid_today: string | number;
+      wallet_topups_pending: string | number;
     }>(
       `SELECT
          (SELECT count(*) FROM clinics) AS clinics,
@@ -178,7 +190,8 @@ async function overview() {
          (SELECT coalesce(sum(amount), 0) FROM invoices
            WHERE status = 'paid'
              AND paid_at IS NOT NULL
-             AND (paid_at AT TIME ZONE 'Africa/Cairo')::date = (now() AT TIME ZONE 'Africa/Cairo')::date) AS invoices_paid_today`,
+             AND (paid_at AT TIME ZONE 'Africa/Cairo')::date = (now() AT TIME ZONE 'Africa/Cairo')::date) AS invoices_paid_today,
+         (SELECT count(*) FROM wallet_topup_requests WHERE status = 'pending') AS wallet_topups_pending`,
     ),
   ]);
 
@@ -206,6 +219,7 @@ async function overview() {
     invoicesPaid: n(row?.invoices_paid),
     invoicesOpen: n(row?.invoices_open),
     invoicesPaidToday: n(row?.invoices_paid_today),
+    walletTopupsPending: n(row?.wallet_topups_pending),
     growth: {
       usersThisWeek: sumLast(usersDaily, 23, 30),
       usersChange: weekChange(sumLast(usersDaily, 23, 30), sumLast(usersDaily, 16, 23)),
@@ -1048,5 +1062,37 @@ opsRouter.get('/invoices', async (_req, res) => {
     res.json({ success: true, data: await listInvoicesOps() });
   } catch (error) {
     sendError(res, error, 'تعذر تحميل الفواتير');
+  }
+});
+
+opsRouter.get('/wallet-topups', async (req, res) => {
+  try {
+    const status = typeof req.query.status === 'string' ? req.query.status : 'pending';
+    const q = typeof req.query.q === 'string' ? req.query.q : '';
+    res.json({ success: true, data: await listTopUpsForOps(status, q) });
+  } catch (error) {
+    sendError(res, error, 'تعذر تحميل طلبات الشحن');
+  }
+});
+
+opsRouter.post('/wallet-topups/:id/approve', async (req, res) => {
+  try {
+    res.json({
+      success: true,
+      data: await approveTopUp(String(res.locals.opsUserId), req.params.id),
+    });
+  } catch (error) {
+    sendError(res, error, 'تعذر اعتماد طلب الشحن');
+  }
+});
+
+opsRouter.post('/wallet-topups/:id/reject', async (req, res) => {
+  try {
+    res.json({
+      success: true,
+      data: await rejectTopUp(String(res.locals.opsUserId), req.params.id),
+    });
+  } catch (error) {
+    sendError(res, error, 'تعذر رفض طلب الشحن');
   }
 });
