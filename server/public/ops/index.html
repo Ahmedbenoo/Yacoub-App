@@ -227,6 +227,66 @@
       .login input { min-width: 0; width: 100%; }
       .err { color: var(--danger); font-size: 13px; min-height: 18px; }
       .empty { color: var(--muted); padding: 20px 0; }
+      .receipt-thumb {
+        border: 0;
+        padding: 0;
+        background: transparent;
+        cursor: pointer;
+        border-radius: 10px;
+        overflow: hidden;
+        line-height: 0;
+      }
+      .receipt-thumb img {
+        width: 72px;
+        height: 72px;
+        object-fit: cover;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        display: block;
+      }
+      .receipt-lightbox {
+        position: fixed;
+        inset: 0;
+        z-index: 2000;
+        background: rgba(15, 23, 42, 0.82);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .receipt-lightbox img {
+        max-width: min(100%, 920px);
+        max-height: 90vh;
+        border-radius: 14px;
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+        background: #fff;
+      }
+      .pay-method {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 4px;
+      }
+      .pay-icon {
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+      }
+      .receipt-lightbox-close {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        width: 40px;
+        height: 40px;
+        border-radius: 999px;
+        border: 0;
+        background: rgba(255, 255, 255, 0.95);
+        color: var(--ink);
+        font-size: 22px;
+        font-weight: 700;
+        cursor: pointer;
+        line-height: 1;
+      }
       @media (max-width: 720px) {
         .shell {
           display: flex;
@@ -276,6 +336,11 @@
       </div>
     </div>
 
+    <div id="receipt-lightbox" class="receipt-lightbox hidden" role="dialog" aria-modal="true" aria-label="إيصال التحويل">
+      <button type="button" class="receipt-lightbox-close" id="receipt-lightbox-close" aria-label="إغلاق">×</button>
+      <img id="receipt-lightbox-img" alt="إيصال التحويل" />
+    </div>
+
     <script>
       const TOKEN_KEY = 'yacoub-ops-token';
       const REFRESH_KEY = 'yacoub-ops-refresh';
@@ -314,6 +379,51 @@
       function tag(on, yes, no) {
         return `<span class="tag ${on ? 'on' : 'off'}">${on ? yes : no}</span>`;
       }
+      function escapeAttr(value) {
+        return String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/"/g, '&quot;')
+          .replace(/</g, '&lt;');
+      }
+
+      const ICON_INSTAPAY = `<svg class="pay-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#7C3AED"/><path fill="#fff" d="M13 6 8 14h3v4l5-8h-3V6z"/></svg>`;
+      const ICON_WALLET = `<svg class="pay-icon" viewBox="0 0 24 24" fill="none" stroke="#0D9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M2 10h20"/><circle cx="16" cy="12" r="1.5" fill="#0D9488" stroke="none"/></svg>`;
+
+      function methodBadge(method) {
+        const m = String(method || '').toLowerCase();
+        if (m === 'instapay') {
+          return `<div class="pay-method sub">${ICON_INSTAPAY}<span>إنستاباي</span></div>`;
+        }
+        if (m === 'wallet') {
+          return `<div class="pay-method sub">${ICON_WALLET}<span>محفظة</span></div>`;
+        }
+        return `<div class="sub">${method || '—'}</div>`;
+      }
+
+      function receiptThumb(url) {
+        if (!url) return '';
+        const safe = escapeAttr(url);
+        return `<button type="button" class="receipt-thumb" data-receipt="${safe}" title="عرض الإيصال">
+          <img src="${safe}" alt="إيصال التحويل" loading="lazy" />
+        </button>`;
+      }
+
+      function openReceiptLightbox(url) {
+        const box = document.getElementById('receipt-lightbox');
+        const img = document.getElementById('receipt-lightbox-img');
+        if (!box || !img || !url) return;
+        img.src = url;
+        box.classList.remove('hidden');
+      }
+
+      function closeReceiptLightbox() {
+        const box = document.getElementById('receipt-lightbox');
+        const img = document.getElementById('receipt-lightbox-img');
+        if (!box || !img) return;
+        img.removeAttribute('src');
+        box.classList.add('hidden');
+      }
+
       function kindTag(kind) {
         return kind === 'center'
           ? '<span class="tag kind-center">مركز</span>'
@@ -680,11 +790,11 @@
             content.innerHTML = `<table><thead><tr><th>الطلب</th><th>المبلغ</th><th>النوع</th><th>الحالة</th><th></th></tr></thead><tbody>${rows.map((row) => `
               <tr>
                 <td><b>${row.name || '—'}</b><div class="sub">${fmt(row.createdAt)} · من ${row.senderNumber || ''}<br>${row.userPhone || ''}</div></td>
-                <td>${row.amount} ج.م<div class="sub">${row.method || ''}</div></td>
+                <td>${row.amount} ج.م${methodBadge(row.method)}</td>
                 <td>${kindLabel(row.kind)}<div class="sub">${row.clinicName || ''}</div></td>
                 <td>${statusTag(row.status)}</td>
                 <td class="actions">
-                  ${row.receiptUrl ? `<a class="btn ghost" href="${row.receiptUrl}" target="_blank" rel="noreferrer">إيصال</a>` : ''}
+                  ${row.receiptUrl ? receiptThumb(row.receiptUrl) : '—'}
                   ${row.status === 'pending'
                     ? `<button class="btn ok" data-act="/wallet-topups/${row.id}/approve" data-msg="اعتماد الشحن وإضافة ${row.amount} ج.م للرصيد؟">موافقة</button>
                        <button class="btn danger" data-act="/wallet-topups/${row.id}/reject" data-msg="رفض طلب الشحن؟">رفض</button>`
@@ -751,7 +861,20 @@
         status = id === 'walletTopups' ? 'pending' : '';
         showApp();
       });
+      document.getElementById('receipt-lightbox-close')?.addEventListener('click', closeReceiptLightbox);
+      document.getElementById('receipt-lightbox')?.addEventListener('click', (event) => {
+        if (event.target.id === 'receipt-lightbox') closeReceiptLightbox();
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeReceiptLightbox();
+      });
+
       document.getElementById('content').addEventListener('click', async (event) => {
+        const receipt = event.target.closest('[data-receipt]');
+        if (receipt?.dataset.receipt) {
+          openReceiptLightbox(receipt.dataset.receipt);
+          return;
+        }
         const go = event.target.closest('[data-go]');
         if (go?.dataset.go) {
           tab = go.dataset.go;
