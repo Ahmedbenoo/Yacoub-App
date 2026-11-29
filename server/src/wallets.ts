@@ -50,6 +50,12 @@ function topUpWalletTarget(row: Pick<TopUpRow, 'kind' | 'clinic_id' | 'user_id'>
 }
 
 async function creditTopUpBalance(conn: AppDatabase, row: TopUpRow): Promise<void> {
+  const marker = await conn.query<{ balance_credited_at: string | null }>(
+    `SELECT balance_credited_at FROM wallet_topup_requests WHERE id = $1 FOR UPDATE`,
+    [row.id],
+  );
+  if (marker.rows[0]?.balance_credited_at) return;
+
   const { ownerKind, ownerId } = topUpWalletTarget(row);
   await ensureAccount(ownerKind, ownerId, conn);
   const credited = await conn.query<{ id: string }>(
@@ -356,14 +362,29 @@ export async function listTopUpsForOps(status?: string, q?: string) {
     const mapped = mapTopUp(row);
     const stored = row.receipt_url?.trim() ?? '';
     const hasReceipt = Boolean(stored);
+    const receiptAvailable = stored ? isReceiptReadable(stored) : false;
     return {
       ...mapped,
       userPhone: row.user_phone ?? undefined,
       clinicName: row.clinic_name ?? undefined,
       hasReceipt,
+      receiptAvailable,
       receiptUrl: stored.startsWith('data:') ? undefined : mapped.receiptUrl,
     };
   });
+}
+
+/** Disk uploads on Render are wiped on deploy; data URLs in Postgres persist. */
+function isReceiptReadable(stored: string): boolean {
+  const value = stored.trim();
+  if (!value) return false;
+  if (/^data:[^;,]+;base64,.+/i.test(value)) return true;
+  if (value.startsWith('http://') || value.startsWith('https://')) return true;
+  if (value.startsWith('/uploads/') || value.startsWith('uploads/')) {
+    const relative = value.replace(/^\/?uploads\//, '').replace(/\.\./g, '');
+    return existsSync(path.join(uploadsRoot, relative));
+  }
+  return false;
 }
 
 export async function readTopUpReceiptImage(id: string): Promise<{ mime: string; body: Buffer } | null> {
@@ -374,13 +395,14 @@ export async function readTopUpReceiptImage(id: string): Promise<{ mime: string;
   const stored = result.rows[0]?.receipt_url?.trim();
   if (!stored) return null;
 
-  const dataMatch = stored.match(/^data:([^;,]+);base64,([\s\S]+)$/);
+  const dataMatch = stored.match(/^data:([^;,]+);base64,([\s\S]+)$/i);
   if (dataMatch?.[1] && dataMatch[2]) {
-    return { mime: dataMatch[1], body: Buffer.from(dataMatch[2], 'base64') };
+    const body = Buffer.from(dataMatch[2].replace(/\s/g, ''), 'base64');
+    if (body.length > 0) return { mime: dataMatch[1], body };
   }
 
-  if (stored.startsWith('/uploads/')) {
-    const relative = stored.replace(/^\/uploads\//, '').replace(/\.\./g, '');
+  if (stored.startsWith('/uploads/') || stored.startsWith('uploads/')) {
+    const relative = stored.replace(/^\/?uploads\//, '').replace(/\.\./g, '');
     const filePath = path.join(uploadsRoot, relative);
     if (!existsSync(filePath)) return null;
     const body = readFileSync(filePath);
@@ -450,6 +472,72 @@ export async function repairUncreditedApprovedTopUps(): Promise<number> {
     }
   }
   return repaired;
+}
+
+/**
+ * يصحح رصيد المحفظة = مجموع طلبات الشحن الموافق عليها فقط (طلب واحد = إضافة واحدة).
+ * يعالج ازدواجية قديمة: اعتماد أضاف الرصيد ثم إصلاح الإقلاع أضافه مرة تانية.
+ */
+export async function reconcileWalletBalancesFromApprovals(): Promise<number> {
+  let fixed = 0;
+
+  const patientRows = await db.query<{ owner_id: string; balance: string | number; expected: string | number }>(
+    `SELECT wa.owner_id,
+            wa.balance,
+            coalesce((
+              SELECT sum(t.amount)
+              FROM wallet_topup_requests t
+              WHERE t.kind = 'patient' AND t.user_id = wa.owner_id AND t.status = 'approved'
+            ), 0) AS expected
+     FROM wallet_accounts wa
+     WHERE wa.owner_kind = 'user'`,
+  );
+  for (const row of patientRows.rows) {
+    const balance = Number(row.balance);
+    const expected = Number(row.expected);
+    if (Math.abs(balance - expected) < 0.01) continue;
+    await db.query(
+      `UPDATE wallet_accounts SET balance = $2, updated_at = now() WHERE owner_kind = 'user' AND owner_id = $1`,
+      [row.owner_id, expected],
+    );
+    await db.query(
+      `UPDATE wallet_topup_requests
+       SET balance_credited_at = coalesce(balance_credited_at, reviewed_at, now()), updated_at = now()
+       WHERE kind = 'patient' AND user_id = $1 AND status = 'approved' AND balance_credited_at IS NULL`,
+      [row.owner_id],
+    );
+    fixed += 1;
+  }
+
+  const clinicRows = await db.query<{ owner_id: string; balance: string | number; expected: string | number }>(
+    `SELECT wa.owner_id,
+            wa.balance,
+            coalesce((
+              SELECT sum(t.amount)
+              FROM wallet_topup_requests t
+              WHERE t.kind = 'clinic' AND t.clinic_id = wa.owner_id AND t.status = 'approved'
+            ), 0) AS expected
+     FROM wallet_accounts wa
+     WHERE wa.owner_kind = 'clinic'`,
+  );
+  for (const row of clinicRows.rows) {
+    const balance = Number(row.balance);
+    const expected = Number(row.expected);
+    if (Math.abs(balance - expected) < 0.01) continue;
+    await db.query(
+      `UPDATE wallet_accounts SET balance = $2, updated_at = now() WHERE owner_kind = 'clinic' AND owner_id = $1`,
+      [row.owner_id, expected],
+    );
+    await db.query(
+      `UPDATE wallet_topup_requests
+       SET balance_credited_at = coalesce(balance_credited_at, reviewed_at, now()), updated_at = now()
+       WHERE kind = 'clinic' AND clinic_id = $1 AND status = 'approved' AND balance_credited_at IS NULL`,
+      [row.owner_id],
+    );
+    fixed += 1;
+  }
+
+  return fixed;
 }
 
 export async function rejectTopUp(opsUserId: string, id: string) {

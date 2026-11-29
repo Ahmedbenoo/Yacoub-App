@@ -147,6 +147,7 @@ import {
   listClinicWalletTransactions,
   listPatientTopUps,
   listPatientWalletTransactions,
+  reconcileWalletBalancesFromApprovals,
   repairUncreditedApprovedTopUps,
   walletBalance,
 } from './wallets.js';
@@ -2515,6 +2516,10 @@ await migrate();
 const repairedWalletTopUps = await repairUncreditedApprovedTopUps();
 if (repairedWalletTopUps > 0) {
   console.log(`Wallet: credited ${repairedWalletTopUps} approved top-up(s) that were missing balance`);
+}
+const reconciledWallets = await reconcileWalletBalancesFromApprovals();
+if (reconciledWallets > 0) {
+  console.log(`Wallet: reconciled balance for ${reconciledWallets} account(s) from approved top-ups`);
 }
 await ensurePlatformAdmin();
 await startWhatsAppProvider();

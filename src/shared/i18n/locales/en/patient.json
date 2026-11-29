@@ -151,6 +151,8 @@
     "doctorsRadiology": "Radiology center doctors",
     "bookLab": "Book with the lab",
     "bookRadiology": "Book with the radiology center",
+    "photos": "Clinic photos",
+    "logo": "Clinic logo",
     "error": "Could not load clinic profile"
   },
   "search": {

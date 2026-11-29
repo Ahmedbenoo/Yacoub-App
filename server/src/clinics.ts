@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { clinicCoverList, defaultClinicCover, isDemoClinicId, isStockCoverUrl } from './clinic-covers.js';
 import { db } from './db.js';
-import { absoluteUrl, storeImage, writeSeedImage } from './files.js';
+import { isStoredImageAvailable, publicStoredImageUrl, storeImage, writeSeedImage } from './files.js';
 
 type ClinicRow = {
   id: string;
@@ -106,14 +106,17 @@ export function toPublicClinic(
   baseUrl: string,
   stats?: { rating?: number; reviewCount?: number },
 ): PublicClinic {
-  const photos = readPhotos(row.photo_urls).map((url) => absoluteUrl(baseUrl, url)).filter((url): url is string => Boolean(url));
+  const photos = readPhotos(row.photo_urls)
+    .map((url) => publicStoredImageUrl(baseUrl, url))
+    .filter((url): url is string => Boolean(url));
+  const logoUrl = publicStoredImageUrl(baseUrl, row.logo_url);
   return {
     id: row.id,
     clinicId: row.id,
     name: row.name,
     nameAr: row.name_ar ?? undefined,
     slug: row.slug ?? row.id,
-    logoUrl: absoluteUrl(baseUrl, row.logo_url),
+    logoUrl,
     description: row.description ?? undefined,
     descriptionAr: row.description_ar ?? undefined,
     phone: row.phone ?? '',
@@ -479,11 +482,21 @@ export async function ensureClinicPhotos(): Promise<void> {
       continue;
     }
     const owned = photos.filter((url) => !isStockCoverUrl(url));
-    if (owned.length === photos.length) continue;
+    const readable = owned.filter((url) => isStoredImageAvailable(url));
+    const nextPhotos = readable.length === owned.length ? owned : readable;
+    if (nextPhotos.length === photos.length && owned.length === photos.length) continue;
     await db.query('UPDATE clinics SET photo_urls = $2, updated_at = now() WHERE id = $1', [
       row.id,
-      JSON.stringify(owned),
+      JSON.stringify(nextPhotos),
     ]);
+  }
+
+  const withLogo = await db.query<{ id: string; logo_url: string | null }>(
+    'SELECT id, logo_url FROM clinics WHERE logo_url IS NOT NULL',
+  );
+  for (const row of withLogo.rows) {
+    if (!row.logo_url?.trim() || isStoredImageAvailable(row.logo_url)) continue;
+    await db.query('UPDATE clinics SET logo_url = NULL, updated_at = now() WHERE id = $1', [row.id]);
   }
   await db.query(
     `UPDATE doctors

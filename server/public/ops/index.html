@@ -512,34 +512,81 @@
         return `<div class="sub">${method || '—'}</div>`;
       }
 
+      const receiptBlobUrls = new Set();
+
+      function revokeReceiptBlobUrls() {
+        for (const url of receiptBlobUrls) URL.revokeObjectURL(url);
+        receiptBlobUrls.clear();
+      }
+
       function resolveReceiptUrl(url) {
         if (!url) return '';
         const value = String(url).trim();
-        if (value.startsWith('data:') || value.startsWith('http://') || value.startsWith('https://')) {
+        if (
+          value.startsWith('data:') ||
+          value.startsWith('blob:') ||
+          value.startsWith('http://') ||
+          value.startsWith('https://')
+        ) {
           return value;
         }
         if (value.startsWith('/')) return `${window.location.origin}${value}`;
         return value;
       }
 
-      function receiptImgSrc(row) {
-        if (!row?.hasReceipt && !row?.receiptUrl) return '';
-        const access = token();
-        if (row.hasReceipt && access && row.id) {
-          return `${window.location.origin}${API}/wallet-topups/${encodeURIComponent(row.id)}/receipt?token=${encodeURIComponent(access)}`;
-        }
-        if (row.receiptUrl) return resolveReceiptUrl(row.receiptUrl);
-        return '';
-      }
-
       function receiptThumb(row) {
-        const resolved = receiptImgSrc(row);
-        if (!resolved) return '';
+        if (!row?.hasReceipt && !row?.receiptUrl) return '—';
+        if (row.hasReceipt && row.receiptAvailable === false) {
+          return `<span class="receipt-thumb missing-receipt" title="الصورة اتمسحت من قرص السيرفر المؤقت. اطلب من العميل إعادة رفع الإيصال أو أعد إرسال الطلب من التطبيق.">صورة مفقودة</span>`;
+        }
+        if (row.id && row.hasReceipt) {
+          return `<button type="button" class="receipt-thumb" data-receipt-id="${escapeAttr(row.id)}" title="عرض الإيصال"><span class="sub">جاري التحميل…</span></button>`;
+        }
+        const resolved = row.receiptUrl ? resolveReceiptUrl(row.receiptUrl) : '';
+        if (!resolved) return '—';
         const safe = escapeAttr(resolved);
         return `<button type="button" class="receipt-thumb" data-receipt="${safe}" title="عرض الإيصال">
           <img src="${safe}" alt="إيصال التحويل" loading="lazy"
             onerror="this.onerror=null;const b=this.closest('.receipt-thumb');if(b){b.classList.add('missing-receipt');b.removeAttribute('data-receipt');b.title='';b.innerHTML='صورة غير متاحة';}" />
         </button>`;
+      }
+
+      async function fetchReceiptObjectUrl(id) {
+        const access = token();
+        if (!access || !id) return null;
+        const res = await fetch(`${API}/wallet-topups/${encodeURIComponent(id)}/receipt`, {
+          headers: { authorization: 'Bearer ' + access },
+        });
+        if (!res.ok) return null;
+        const blob = await res.blob();
+        if (!blob.size) return null;
+        const url = URL.createObjectURL(blob);
+        receiptBlobUrls.add(url);
+        return url;
+      }
+
+      async function hydrateReceiptThumbs(root) {
+        if (!root) return;
+        const pending = [...root.querySelectorAll('[data-receipt-id]')];
+        await Promise.all(
+          pending.map(async (btn) => {
+            const id = btn.dataset.receiptId;
+            if (!id) return;
+            const url = await fetchReceiptObjectUrl(id);
+            if (!url) {
+              btn.classList.add('missing-receipt');
+              btn.removeAttribute('data-receipt-id');
+              btn.innerHTML = 'صورة غير متاحة';
+              btn.title = 'تعذر تحميل الإيصال من السيرفر';
+              return;
+            }
+            btn.dataset.receipt = url;
+            btn.removeAttribute('data-receipt-id');
+            btn.innerHTML = '<img src="" alt="إيصال التحويل" loading="lazy" />';
+            const img = btn.querySelector('img');
+            if (img) img.src = url;
+          }),
+        );
       }
 
       function openReceiptLightbox(url) {
@@ -713,6 +760,7 @@
       }
 
       async function load(fromSearch = false) {
+        revokeReceiptBlobUrls();
         const seq = ++searchSeq;
         const content = document.getElementById('content');
         content.innerHTML = '<div class="empty">جاري التحميل...</div>';
@@ -952,14 +1000,14 @@
             if (seq !== searchSeq) return;
             if (!rows.length) { content.innerHTML = '<div class="empty">لا توجد طلبات شحن</div>'; return; }
             const kindLabel = (k) => (k === 'clinic' ? 'عيادة' : 'مريض');
-            content.innerHTML = `<table><thead><tr><th>الطلب</th><th class="amount-col">المبلغ</th><th>النوع</th><th>الحالة</th><th></th></tr></thead><tbody>${rows.map((row) => `
+            content.innerHTML = `<table><thead><tr><th>الطلب</th><th class="amount-col">المبلغ</th><th>النوع</th><th>الحالة</th><th>الإيصال</th><th></th></tr></thead><tbody>${rows.map((row) => `
               <tr>
                 <td><b>${row.name || '—'}</b><div class="sub">${fmt(row.createdAt)} · من ${row.senderNumber || ''}<br>${row.userPhone || ''}</div></td>
                 <td class="amount-col"><div class="pay-stack"><div class="amount-line">${Number(row.amount).toLocaleString('en-US')} ج.م</div>${methodBadge(row.method)}</div></td>
                 <td>${kindLabel(row.kind)}<div class="sub">${row.clinicName || ''}</div></td>
                 <td>${statusTag(row.status)}</td>
+                <td>${receiptThumb(row)}</td>
                 <td class="actions">
-                  ${row.hasReceipt || row.receiptUrl ? receiptThumb(row) : '—'}
                   ${row.status === 'pending'
                     ? `<button class="btn ok" data-act="/wallet-topups/${row.id}/approve"
                          data-confirm-title="اعتماد شحن المحفظة"
@@ -976,6 +1024,7 @@
                     : ''}
                 </td>
               </tr>`).join('')}</tbody></table>`;
+            await hydrateReceiptThumbs(content);
             return;
           }
           if (tab === 'money') {

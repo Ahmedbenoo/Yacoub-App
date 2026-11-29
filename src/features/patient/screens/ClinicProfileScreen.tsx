@@ -1,4 +1,5 @@
-import { Image, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Image, Linking, Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,8 +31,17 @@ import type { Clinic } from '@/shared/types/models';
 
 const HERO_HEIGHT = 280;
 
-function coverUri(clinic: Clinic): string | undefined {
-  return visibleClinicPhotos(clinic.photoUrls)[0] || clinic.logoUrl;
+function clinicMediaCandidates(clinic: Clinic): string[] {
+  const seen = new Set<string>();
+  const list: string[] = [];
+  const push = (uri?: string) => {
+    if (!uri || seen.has(uri)) return;
+    seen.add(uri);
+    list.push(uri);
+  };
+  for (const photo of visibleClinicPhotos(clinic.photoUrls)) push(photo);
+  push(clinic.logoUrl);
+  return list;
 }
 
 function openClinicMap(clinic: Clinic, locale: string) {
@@ -112,6 +122,12 @@ export function ClinicProfileScreen() {
     refetch: refetchDoctors,
   } = useDoctorsQuery({ clinicId: id, allClinics: true });
 
+  const mediaCandidates = useMemo(() => (clinic ? clinicMediaCandidates(clinic) : []), [clinic]);
+  const [coverIndex, setCoverIndex] = useState(0);
+  useEffect(() => {
+    setCoverIndex(0);
+  }, [clinic?.id, mediaCandidates.join('|')]);
+
   if (!clinic && isLoading) {
     return (
       <Screen>
@@ -139,8 +155,8 @@ export function ClinicProfileScreen() {
         : t('clinicProfile.doctors');
   const facilityDoctorId = doctors[0]?.id;
   const photos = visibleClinicPhotos(clinic.photoUrls);
-  const cover = coverUri(clinic);
-  const extraPhotos = photos.slice(1);
+  const cover = mediaCandidates[coverIndex];
+  const galleryPhotos = photos.length ? photos : clinic.logoUrl ? [clinic.logoUrl] : [];
   const description = getClinicDescription(clinic, locale);
   const ratingLabel = clinic.reviewCount
     ? formatRating(clinic.rating ?? 0, clinic.reviewCount)
@@ -161,6 +177,9 @@ export function ClinicProfileScreen() {
             style={{ width: '100%', height: HERO_HEIGHT }}
             resizeMode="cover"
             accessibilityIgnoresInvertColors
+            onError={() => {
+              setCoverIndex((current) => (current + 1 < mediaCandidates.length ? current + 1 : current));
+            }}
           />
         ) : null}
         <View
@@ -203,16 +222,36 @@ export function ClinicProfileScreen() {
             zIndex: 1,
           }}
         >
-          {specialtyLabels[0] ? (
-            <View className="self-start rounded-full bg-white/20 px-3 py-1">
-              <Text variant="caption" className="text-white">
-                {specialtyLabels[0]}
+          <View className="flex-row items-end gap-3">
+            {clinic.logoUrl ? (
+              <Image
+                source={{ uri: clinic.logoUrl }}
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 16,
+                  borderWidth: 2,
+                  borderColor: '#FFFFFF',
+                  backgroundColor: '#FFFFFF',
+                }}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+                accessibilityLabel={t('clinicProfile.logo')}
+              />
+            ) : null}
+            <View className="min-w-0 flex-1 gap-2">
+              {specialtyLabels[0] ? (
+                <View className="self-start rounded-full bg-white/20 px-3 py-1">
+                  <Text variant="caption" className="text-white">
+                    {specialtyLabels[0]}
+                  </Text>
+                </View>
+              ) : null}
+              <Text variant="titleLg" className="text-white" numberOfLines={2}>
+                {getClinicName(clinic, locale)}
               </Text>
             </View>
-          ) : null}
-          <Text variant="titleLg" className="text-white" numberOfLines={2}>
-            {getClinicName(clinic, locale)}
-          </Text>
+          </View>
           <View className="flex-row items-center gap-2">
             <View className="flex-row items-center gap-1 rounded-full bg-black/45 px-2.5 py-1">
               <Icon name="star" size={12} color="#FBBF24" />
@@ -289,22 +328,25 @@ export function ClinicProfileScreen() {
           </View>
         ) : null}
 
-        {extraPhotos.length ? (
-          <ScrollView
-            horizontal
-            nestedScrollEnabled
-            showsHorizontalScrollIndicator={false}
-            contentContainerClassName="gap-3"
-          >
-            {extraPhotos.map((photo, index) => (
-              <Image
-                key={`${index}-${photo.slice(0, 32)}`}
-                source={{ uri: photo }}
-                style={{ width: 168, height: 112, borderRadius: 18 }}
-                accessibilityIgnoresInvertColors
-              />
-            ))}
-          </ScrollView>
+        {galleryPhotos.length ? (
+          <View className="gap-2">
+            <Text variant="titleSm">{t('clinicProfile.photos')}</Text>
+            <ScrollView
+              horizontal
+              nestedScrollEnabled
+              showsHorizontalScrollIndicator={false}
+              contentContainerClassName="gap-3"
+            >
+              {galleryPhotos.map((photo, index) => (
+                <Image
+                  key={`${index}-${photo.slice(0, 32)}`}
+                  source={{ uri: photo }}
+                  style={{ width: 168, height: 112, borderRadius: 18 }}
+                  accessibilityIgnoresInvertColors
+                />
+              ))}
+            </ScrollView>
+          </View>
         ) : null}
 
         <Text variant="titleSm">{doctorsLabel}</Text>

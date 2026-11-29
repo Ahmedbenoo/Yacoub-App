@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -92,4 +92,25 @@ export function absoluteUrl(base: string, url: string | null | undefined): strin
   if (!url) return undefined;
   if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;
   return `${base}${url}`;
+}
+
+/** Disk uploads on Render are ephemeral; data URLs in Postgres survive deploys. */
+export function isStoredImageAvailable(stored: string | null | undefined): boolean {
+  const value = stored?.trim();
+  if (!value) return false;
+  if (/^data:[^;,]+;base64,.+/i.test(value)) return true;
+  if (value.startsWith('http://') || value.startsWith('https://')) return true;
+  if (value.startsWith('/uploads/') || value.startsWith('uploads/')) {
+    const relative = value.replace(/^\/?uploads\//, '').replace(/\.\./g, '');
+    return existsSync(path.join(uploadsRoot, relative));
+  }
+  return true;
+}
+
+export function publicStoredImageUrl(
+  base: string,
+  stored: string | null | undefined,
+): string | undefined {
+  if (!isStoredImageAvailable(stored)) return undefined;
+  return absoluteUrl(base, stored!.trim());
 }
