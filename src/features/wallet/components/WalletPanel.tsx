@@ -9,7 +9,9 @@ import { SegmentedControl } from '@/shared/components/ui/SegmentedControl';
 import { Icon, type AppIconName } from '@/shared/components/ui/Icon';
 import { Input } from '@/shared/components/ui/Input';
 import { Text } from '@/shared/components/ui/Text';
+import { WalletPendingTopUpsCard } from '@/features/wallet/components/WalletPendingTopUpsCard';
 import { WalletTransactionsCard } from '@/features/wallet/components/WalletTransactionsCard';
+import { prependPatientWalletTopUpCaches } from '@/features/wallet/lib/topup-transactions';
 import { walletsService } from '@/features/wallet/services/wallets.service';
 import {
   WALLET_TRANSFER_ACCOUNT_NAME,
@@ -22,6 +24,7 @@ import { copyToClipboard } from '@/shared/lib/copy-to-clipboard';
 import { compressMedicalImage, pickMedicalImage } from '@/shared/lib/pick-medical-image';
 import { useResolvedColorScheme } from '@/shared/hooks/useTheme';
 import { themeBg } from '@/shared/lib/utils';
+import { queryKeys } from '@/shared/api/query-keys';
 import { useAuthStore } from '@/shared/stores';
 
 interface WalletPanelProps {
@@ -373,12 +376,22 @@ export function WalletPanel({ mode }: WalletPanelProps) {
     queryKey: ['wallet', 'clinic', clinicId],
     queryFn: () => walletsService.getClinicBalance(clinicId),
     enabled: mode === 'admin' && Boolean(clinicId),
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const clinicPendingQuery = useQuery({
     queryKey: ['wallet-requests', 'clinic', clinicId],
     queryFn: () => walletsService.listClinicTopUpRequests(clinicId),
     enabled: mode === 'admin' && Boolean(clinicId),
+  });
+
+  const patientTopUpsQuery = useQuery({
+    queryKey: ['wallet-requests', 'patient', userId],
+    queryFn: () => walletsService.listPatientTopUpRequests(userId),
+    enabled: mode === 'self' && Boolean(userId),
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const withdrawKind = mode === 'admin' ? ('clinic' as const) : ('patient' as const);
@@ -430,16 +443,22 @@ export function WalletPanel({ mode }: WalletPanelProps) {
         senderNumber,
         receiptUri: receiptUri ?? undefined,
       }),
-    onSuccess: () => {
+    onSuccess: (created) => {
       resetForm();
       const text =
         mode === 'admin'
           ? 'طلب شحن العيادة اتبعت — هنراجعه ونضيف الرصيد'
           : 'طلب الشحن اتبعت';
       Toast.show({ type: 'success', text1: text });
+      queryClient.invalidateQueries({ queryKey: ['wallet', 'user', userId] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
       if (mode === 'admin') {
         queryClient.invalidateQueries({ queryKey: ['wallet-requests', 'clinic', clinicId] });
-        queryClient.invalidateQueries({ queryKey: ['wallet-transactions', clinicId] });
+        queryClient.invalidateQueries({ queryKey: ['wallet-transactions', 'clinic', clinicId] });
+      } else if (userId) {
+        prependPatientWalletTopUpCaches(queryClient, userId, created);
+        void queryClient.invalidateQueries({ queryKey: ['wallet-requests', 'patient', userId] });
+        void queryClient.invalidateQueries({ queryKey: ['wallet-transactions', 'patient', userId] });
       }
     },
     onError: (error: { message?: string }) => {
@@ -462,7 +481,9 @@ export function WalletPanel({ mode }: WalletPanelProps) {
       queryClient.invalidateQueries({ queryKey: ['wallet'] });
       queryClient.invalidateQueries({ queryKey: ['wallet-withdrawals'] });
       if (mode === 'admin' && clinicId) {
-        queryClient.invalidateQueries({ queryKey: ['wallet-transactions', clinicId] });
+        queryClient.invalidateQueries({ queryKey: ['wallet-transactions', 'clinic', clinicId] });
+      } else if (userId) {
+        queryClient.invalidateQueries({ queryKey: ['wallet-transactions', 'patient', userId] });
       }
       Toast.show({
         type: 'success',
@@ -540,31 +561,29 @@ export function WalletPanel({ mode }: WalletPanelProps) {
               picking={picking}
               submitLabel="اطلب شحن للعيادة"
             />
-            {pendingClinic.length > 0 ? (
-              <Card className="gap-2">
-                <Text variant="titleSm">طلبات شحن العيادة (قيد المراجعة)</Text>
-                {pendingClinic.map((request) => (
-                  <View key={request.id} className="gap-1 border-t border-slate-100 pt-3 dark:border-slate-700">
-                    <Text variant="bodySm">
-                      {request.amount.toLocaleString('en-US')} ج.م — {methodLabel(request.method)}
-                    </Text>
-                    <Text variant="caption" muted>
-                      من {request.senderNumber} · بانتظار موافقة منجز طبي
-                    </Text>
-                  </View>
-                ))}
-              </Card>
-            ) : null}
+            <WalletPendingTopUpsCard
+              items={pendingClinic.map((request) => ({
+                id: request.id,
+                amount: request.amount,
+                method: request.method,
+                senderNumber: request.senderNumber,
+                createdAt: request.createdAt,
+              }))}
+            />
           </>
         ) : null}
 
-        {clinicId ? <WalletTransactionsCard clinicId={clinicId} /> : null}
+        {clinicId ? <WalletTransactionsCard scope="clinic" clinicId={clinicId} /> : null}
       </View>
     );
   }
 
   const balance = balanceQuery.data ?? 0;
   const withdrawItems = withdrawalsQuery.data ?? [];
+  const pendingPatient = (patientTopUpsQuery.data ?? []).filter((request) => {
+    const status = (request as { status?: string }).status;
+    return status === 'pending' || status === undefined;
+  });
 
   return (
     <View className="gap-4">
@@ -608,8 +627,22 @@ export function WalletPanel({ mode }: WalletPanelProps) {
             picking={picking}
             submitLabel="اطلب شحن"
           />
+          <WalletPendingTopUpsCard
+            title="طلبات شحن المحفظة"
+            subtitle="معلّقة لدى الإدارة"
+            pendingNote="بانتظار موافقة منجز طبي — يُضاف الرصيد لمحفظتك بعد الاعتماد"
+            items={pendingPatient.map((request) => ({
+              id: (request as { id: string }).id,
+              amount: Number((request as { amount: number }).amount),
+              method: (request as { method: WalletTopUpMethod }).method,
+              senderNumber: (request as { senderNumber: string }).senderNumber,
+              createdAt: (request as { createdAt?: string }).createdAt,
+            }))}
+          />
         </>
       )}
+
+      {userId ? <WalletTransactionsCard scope="patient" userId={userId} /> : null}
     </View>
   );
 }

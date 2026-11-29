@@ -145,6 +145,9 @@ import {
   createTopUpRequest,
   listClinicTopUps,
   listClinicWalletTransactions,
+  listPatientTopUps,
+  listPatientWalletTransactions,
+  repairUncreditedApprovedTopUps,
   walletBalance,
 } from './wallets.js';
 import { getWhatsAppRuntimeStatus, startWhatsAppProvider } from './whatsapp/provider.js';
@@ -1644,6 +1647,26 @@ app.post('/api/v1/wallets/topups', async (req, res) => {
   }
 });
 
+app.get('/api/v1/wallets/me/topups', async (req, res) => {
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    res.json({ success: true, data: await listPatientTopUps(user.id) });
+  } catch (error) {
+    sendError(res, error, 'تعذر تحميل طلبات الشحن');
+  }
+});
+
+app.get('/api/v1/wallets/me/transactions', async (req, res) => {
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    res.json({ success: true, data: await listPatientWalletTransactions(user.id) });
+  } catch (error) {
+    sendError(res, error, 'تعذر تحميل المعاملات');
+  }
+});
+
 app.get('/api/v1/wallets/clinic/topups', async (req, res) => {
   const clinicId = clinicFromRequest(req, typeof req.query.clinicId === 'string' ? req.query.clinicId : undefined);
   if (!clinicId) {
@@ -2489,6 +2512,10 @@ app.post('/api/v1/children/:id/doses', async (req, res) => {
 const port = Number(process.env.PORT ?? 3000);
 
 await migrate();
+const repairedWalletTopUps = await repairUncreditedApprovedTopUps();
+if (repairedWalletTopUps > 0) {
+  console.log(`Wallet: credited ${repairedWalletTopUps} approved top-up(s) that were missing balance`);
+}
 await ensurePlatformAdmin();
 await startWhatsAppProvider();
 

@@ -11,6 +11,7 @@ const CATEGORY_ORDER: NotificationType[] = [
   NotificationType.APPOINTMENT,
   NotificationType.PRESCRIPTION,
   NotificationType.LAB_RESULT,
+  NotificationType.WALLET,
   NotificationType.SYSTEM,
 ];
 

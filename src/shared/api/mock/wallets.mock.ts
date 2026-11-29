@@ -39,7 +39,7 @@ export type WalletTransactionDirection = 'in' | 'out';
 
 export interface WalletTransaction {
   id: string;
-  clinicId: string;
+  clinicId?: string;
   title: string;
   subtitle: string;
   amount: number;
@@ -78,6 +78,42 @@ function accountFor(key: string): WalletAccount {
   const created = { key, balance: 0 };
   accounts.push(created);
   return created;
+}
+
+function patientTopUpToTransaction(request: TopUpRequest): WalletTransaction | null {
+  if (request.kind !== 'patient') return null;
+  const pending = request.status === 'pending';
+  return {
+    id: request.id,
+    title: pending ? 'طلب شحن' : 'شحن رصيد',
+    subtitle: pending
+      ? `${request.method === 'instapay' ? 'إنستاباي' : 'محفظة'} · قيد المراجعة`
+      : `${request.method === 'instapay' ? 'إنستاباي' : 'محفظة'} · مكتمل`,
+    amount: request.amount,
+    direction: 'in',
+    status: pending ? 'pending' : 'completed',
+    createdAt: request.createdAt,
+  };
+}
+
+function patientWithdrawToTransaction(request: WithdrawRequest): WalletTransaction | null {
+  if (request.kind !== 'patient') return null;
+  const status =
+    request.status === 'pending' ? 'pending' : request.status === 'paid' ? 'completed' : 'rejected';
+  return {
+    id: request.id,
+    title: request.status === 'rejected' ? 'سحب مرفوض' : 'طلب سحب',
+    subtitle:
+      request.status === 'pending'
+        ? `${request.method === 'instapay' ? 'إنستاباي' : 'محفظة'} · قيد التحويل`
+        : request.status === 'paid'
+          ? `إلى ${request.destinationNumber} · مكتمل`
+          : 'رجّعنا الرصيد للمحفظة',
+    amount: request.amount,
+    direction: 'out',
+    status,
+    createdAt: request.createdAt,
+  };
 }
 
 function topUpToTransaction(request: TopUpRequest): WalletTransaction | null {
@@ -178,9 +214,9 @@ export const mockWalletService = {
     return request;
   },
 
-  async listPatientTopUpRequests(): Promise<TopUpRequest[]> {
+  async listPatientTopUpRequests(userId: string): Promise<TopUpRequest[]> {
     await sleep(200);
-    return requests.filter((item) => item.kind === 'patient' && item.status === 'pending');
+    return requests.filter((item) => item.kind === 'patient' && item.userId === userId);
   },
 
   async listClinicTopUpRequests(clinicId: string): Promise<TopUpRequest[]> {
@@ -191,8 +227,8 @@ export const mockWalletService = {
   },
 
   /** @deprecated استخدم listPatientTopUpRequests */
-  async listRequests(): Promise<TopUpRequest[]> {
-    return this.listPatientTopUpRequests();
+  async listRequests(userId = ''): Promise<TopUpRequest[]> {
+    return this.listPatientTopUpRequests(userId);
   },
 
   async credit(id: string): Promise<TopUpRequest> {
@@ -303,5 +339,21 @@ export const mockWalletService = {
     return items
       .filter((item) => item.clinicId === clinicId)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+
+  async listPatientTransactions(userId: string): Promise<WalletTransaction[]> {
+    await sleep(200);
+    const items: WalletTransaction[] = [];
+    for (const request of requests) {
+      if (request.userId !== userId) continue;
+      const tx = patientTopUpToTransaction(request);
+      if (tx) items.push(tx);
+    }
+    for (const request of withdrawals) {
+      if (request.userId !== userId) continue;
+      const tx = patientWithdrawToTransaction(request);
+      if (tx) items.push(tx);
+    }
+    return items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
 };

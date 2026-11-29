@@ -2,7 +2,7 @@
   "expo": {
     "name": "MUNJEZ MED",
     "slug": "clinify",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "doctorsapp",
@@ -68,6 +68,12 @@
           "photosPermission": "MUNJEZ MED محتاج الصور عشان ترفع روشتة أو تحليل أو أشعة، وتقدر تغيّر صورتك الشخصية.",
           "cameraPermission": "MUNJEZ MED محتاج الكاميرا عشان ترفع صورة روشتة أو تحليل أو أشعة.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "MUNJEZ MED محتاج موقعك لتحديد مكان العيادة على الخريطة."
         }
       ]
     ],

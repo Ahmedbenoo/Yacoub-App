@@ -15,7 +15,7 @@ import {
   type PlatformRole,
 } from './users.js';
 import { getWhatsAppRuntimeStatus } from './whatsapp/provider.js';
-import { approveTopUp, listTopUpsForOps, rejectTopUp } from './wallets.js';
+import { approveTopUp, listTopUpsForOps, readTopUpReceiptImage, rejectTopUp } from './wallets.js';
 
 function httpError(status: number, code: string, message: string): Error {
   return Object.assign(new Error(message), { status, code });
@@ -748,9 +748,16 @@ opsRouter.post('/login', async (req, res) => {
   }
 });
 
+function opsAccessToken(req: express.Request): string | undefined {
+  const header = bearerToken(req.header('authorization'));
+  if (header) return header;
+  const query = req.query.token;
+  return typeof query === 'string' && query.trim() ? query.trim() : undefined;
+}
+
 opsRouter.use(async (req, res, next) => {
   try {
-    const token = bearerToken(req.header('authorization'));
+    const token = opsAccessToken(req);
     if (!token) {
       res.status(401).json({ code: 'UNAUTHORIZED', message: 'Not authenticated' });
       return;
@@ -1072,6 +1079,21 @@ opsRouter.get('/wallet-topups', async (req, res) => {
     res.json({ success: true, data: await listTopUpsForOps(status, q) });
   } catch (error) {
     sendError(res, error, 'تعذر تحميل طلبات الشحن');
+  }
+});
+
+opsRouter.get('/wallet-topups/:id/receipt', async (req, res) => {
+  try {
+    const image = await readTopUpReceiptImage(req.params.id);
+    if (!image) {
+      res.status(404).json({ code: 'NOT_FOUND', message: 'صورة الإيصال غير متاحة' });
+      return;
+    }
+    res.setHeader('Content-Type', image.mime);
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.send(image.body);
+  } catch (error) {
+    sendError(res, error, 'تعذر تحميل الإيصال');
   }
 });
 

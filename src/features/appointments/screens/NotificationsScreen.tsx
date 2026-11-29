@@ -24,7 +24,26 @@ export function NotificationsScreen({ viewerRole }: NotificationsScreenProps) {
   const markAllReadMutation = useMarkAllNotificationsReadMutation();
   const unreadCount = data?.data.filter((item) => !item.readAt).length ?? 0;
 
+  const walletMessageKeys = new Set([
+    'walletTopUpSubmitted',
+    'walletTopUpPendingOps',
+    'walletTopUpApproved',
+    'walletTopUpRejected',
+  ]);
+
   const handlePressNotification = (notification: Notification) => {
+    if (
+      (notification.messageKey && walletMessageKeys.has(notification.messageKey)) ||
+      notification.data?.topUpId
+    ) {
+      if (viewerRole === UserRole.PATIENT) {
+        router.push('/(patient)/wallet' as Href);
+      } else if (viewerRole === UserRole.ADMIN || viewerRole === UserRole.SECRETARY) {
+        router.push('/(admin)/wallet' as Href);
+      }
+      return;
+    }
+
     const nursingRequestId = notification.data?.nursingRequestId;
     if (viewerRole === UserRole.PATIENT && typeof nursingRequestId === 'string') {
       router.push(`/(patient)/nursing/${nursingRequestId}` as never);

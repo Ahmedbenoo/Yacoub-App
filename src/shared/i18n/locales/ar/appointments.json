@@ -110,6 +110,22 @@
       "doctorDocumentReply": {
         "title": "رد د. {{doctorName}}",
         "body": "الدكتور شاف الصورة ورد عليك في السجل الطبي"
+      },
+      "walletTopUpSubmitted": {
+        "title": "طلب الشحن وصل",
+        "body": "طلب شحن {{amount}} ج.م قيد مراجعة الإدارة"
+      },
+      "walletTopUpPendingOps": {
+        "title": "طلب شحن جديد",
+        "body": "{{requesterName}} · {{amount}} ج.م · {{kindLabel}}"
+      },
+      "walletTopUpApproved": {
+        "title": "تم اعتماد الشحن",
+        "body": "اتضاف {{amount}} ج.م لرصيد المحفظة"
+      },
+      "walletTopUpRejected": {
+        "title": "طلب الشحن مرفوض",
+        "body": "طلب شحن {{amount}} ج.م اترفض من الإدارة"
       }
     }
   },

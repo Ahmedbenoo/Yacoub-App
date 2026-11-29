@@ -34,6 +34,33 @@ export function writeSeedImage(relativePath: string, svg: string): string {
   return `/uploads/${relativePath.replaceAll('\\', '/')}`;
 }
 
+function parseDataImage(trimmed: string): { mime: string; body: Buffer } {
+  const encoded = trimmed.match(/^data:([^;,]+);base64,([\s\S]+)$/);
+  if (!encoded?.[1] || !encoded?.[2]) {
+    throw httpError(400, 'VALIDATION_ERROR', 'Image must be a file');
+  }
+  const body = Buffer.from(encoded[2], 'base64');
+  if (body.length > 8 * 1024 * 1024) {
+    throw httpError(400, 'VALIDATION_ERROR', 'Image is too large');
+  }
+  return { mime: encoded[1], body };
+}
+
+/** Wallet receipts on Render: disk is ephemeral — keep data URL in Postgres instead. */
+export function storeWalletReceipt(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) throw httpError(400, 'VALIDATION_ERROR', 'Image is required');
+  if (trimmed.startsWith('/uploads/')) return trimmed;
+  if (trimmed.startsWith('data:')) {
+    parseDataImage(trimmed);
+    if (process.env.DATABASE_URL?.trim()) {
+      return trimmed;
+    }
+    return storeImage(trimmed, 'wallet-receipts');
+  }
+  return storeImage(trimmed, 'wallet-receipts');
+}
+
 export function storeImage(value: string, folder: string): string {
   const trimmed = value.trim();
   if (!trimmed) throw httpError(400, 'VALIDATION_ERROR', 'Image is required');
@@ -54,6 +81,9 @@ export function storeImage(value: string, folder: string): string {
   const body = Buffer.from(encoded[2], 'base64');
   if (body.length > 8 * 1024 * 1024) {
     throw httpError(400, 'VALIDATION_ERROR', 'Image is too large');
+  }
+  if (process.env.DATABASE_URL?.trim()) {
+    return trimmed;
   }
   return writeUpload(folder, `${randomUUID()}.${extensionFor(encoded[1])}`, body);
 }

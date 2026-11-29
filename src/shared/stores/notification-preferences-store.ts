@@ -11,6 +11,7 @@ const DEFAULT_PREFERENCES: CategoryPreferences = {
   [NotificationType.PRESCRIPTION]: true,
   [NotificationType.LAB_RESULT]: true,
   [NotificationType.SYSTEM]: true,
+  [NotificationType.WALLET]: true,
 };
 
 interface NotificationPreferencesState {

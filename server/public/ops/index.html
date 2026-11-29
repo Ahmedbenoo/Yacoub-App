@@ -243,6 +243,28 @@
         border-radius: 10px;
         border: 1px solid var(--line);
         display: block;
+        background: #f8fafc;
+      }
+      .receipt-thumb img.broken-receipt {
+        object-fit: contain;
+        padding: 8px;
+        font-size: 0;
+      }
+      .receipt-thumb.missing-receipt {
+        width: 72px;
+        height: 72px;
+        border-radius: 10px;
+        border: 1px dashed var(--line);
+        background: #f8fafc;
+        color: var(--muted);
+        font-size: 10px;
+        line-height: 1.3;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 6px;
+        cursor: default;
       }
       .receipt-lightbox {
         position: fixed;
@@ -261,16 +283,36 @@
         box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
         background: #fff;
       }
-      .pay-method {
-        display: inline-flex;
-        align-items: center;
+      .pay-stack {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
         gap: 6px;
-        margin-top: 4px;
+      }
+      .pay-stack .amount-line {
+        font-weight: 700;
+        font-size: 15px;
+      }
+      .pay-method {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+      }
+      .pay-method span {
+        font-size: 12px;
+        color: var(--muted);
       }
       .pay-icon {
         width: 20px;
         height: 20px;
         flex-shrink: 0;
+      }
+      .pay-icon-instapay {
+        width: auto;
+        height: 20px;
+        max-width: 96px;
+        object-fit: contain;
       }
       .receipt-lightbox-close {
         position: fixed;
@@ -286,6 +328,53 @@
         font-weight: 700;
         cursor: pointer;
         line-height: 1;
+      }
+      .ops-confirm {
+        position: fixed;
+        inset: 0;
+        z-index: 2100;
+        background: rgba(15, 23, 42, 0.55);
+        backdrop-filter: blur(4px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .ops-confirm-card {
+        width: min(100%, 420px);
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 22px 20px 18px;
+        box-shadow: 0 22px 50px rgba(13, 148, 136, 0.18);
+        text-align: right;
+      }
+      .ops-confirm-title {
+        margin: 0 0 8px;
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+      .ops-confirm-message {
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      .ops-confirm-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 18px;
+        justify-content: flex-start;
+        flex-direction: row-reverse;
+      }
+      .ops-confirm-actions .btn,
+      .ops-confirm-actions .ghost {
+        flex: 1;
+        min-width: 0;
+        border-radius: 12px;
+        padding: 11px 14px;
+        font-weight: 700;
       }
       @media (max-width: 720px) {
         .shell {
@@ -341,6 +430,17 @@
       <img id="receipt-lightbox-img" alt="إيصال التحويل" />
     </div>
 
+    <div id="ops-confirm" class="ops-confirm hidden" role="dialog" aria-modal="true" aria-labelledby="ops-confirm-title">
+      <div class="ops-confirm-card">
+        <h2 class="ops-confirm-title" id="ops-confirm-title">تأكيد الإجراء</h2>
+        <p class="ops-confirm-message" id="ops-confirm-message"></p>
+        <div class="ops-confirm-actions">
+          <button type="button" class="btn ok" id="ops-confirm-ok">تأكيد</button>
+          <button type="button" class="ghost" id="ops-confirm-cancel">إلغاء</button>
+        </div>
+      </div>
+    </div>
+
     <script>
       const TOKEN_KEY = 'yacoub-ops-token';
       const REFRESH_KEY = 'yacoub-ops-refresh';
@@ -386,7 +486,7 @@
           .replace(/</g, '&lt;');
       }
 
-      const ICON_INSTAPAY = `<svg class="pay-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#7C3AED"/><path fill="#fff" d="M13 6 8 14h3v4l5-8h-3V6z"/></svg>`;
+      const ICON_INSTAPAY = `<img src="/ops/instapay-logo.png" class="pay-icon pay-icon-instapay" alt="InstaPay" />`;
       const ICON_WALLET = `<svg class="pay-icon" viewBox="0 0 24 24" fill="none" stroke="#0D9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M2 10h20"/><circle cx="16" cy="12" r="1.5" fill="#0D9488" stroke="none"/></svg>`;
 
       function methodBadge(method) {
@@ -400,11 +500,33 @@
         return `<div class="sub">${method || '—'}</div>`;
       }
 
-      function receiptThumb(url) {
+      function resolveReceiptUrl(url) {
         if (!url) return '';
-        const safe = escapeAttr(url);
+        const value = String(url).trim();
+        if (value.startsWith('data:') || value.startsWith('http://') || value.startsWith('https://')) {
+          return value;
+        }
+        if (value.startsWith('/')) return `${window.location.origin}${value}`;
+        return value;
+      }
+
+      function receiptImgSrc(row) {
+        if (!row?.hasReceipt && !row?.receiptUrl) return '';
+        const access = token();
+        if (row.hasReceipt && access && row.id) {
+          return `${window.location.origin}${API}/wallet-topups/${encodeURIComponent(row.id)}/receipt?token=${encodeURIComponent(access)}`;
+        }
+        if (row.receiptUrl) return resolveReceiptUrl(row.receiptUrl);
+        return '';
+      }
+
+      function receiptThumb(row) {
+        const resolved = receiptImgSrc(row);
+        if (!resolved) return '';
+        const safe = escapeAttr(resolved);
         return `<button type="button" class="receipt-thumb" data-receipt="${safe}" title="عرض الإيصال">
-          <img src="${safe}" alt="إيصال التحويل" loading="lazy" />
+          <img src="${safe}" alt="إيصال التحويل" loading="lazy"
+            onerror="this.onerror=null;const b=this.closest('.receipt-thumb');if(b){b.classList.add('missing-receipt');b.removeAttribute('data-receipt');b.title='';b.innerHTML='صورة غير متاحة';}" />
         </button>`;
       }
 
@@ -412,7 +534,7 @@
         const box = document.getElementById('receipt-lightbox');
         const img = document.getElementById('receipt-lightbox-img');
         if (!box || !img || !url) return;
-        img.src = url;
+        img.src = resolveReceiptUrl(url);
         box.classList.remove('hidden');
       }
 
@@ -422,6 +544,37 @@
         if (!box || !img) return;
         img.removeAttribute('src');
         box.classList.add('hidden');
+      }
+
+      let opsConfirmResolve = null;
+
+      function closeOpsConfirm(approved) {
+        const box = document.getElementById('ops-confirm');
+        if (box) box.classList.add('hidden');
+        if (opsConfirmResolve) opsConfirmResolve(Boolean(approved));
+        opsConfirmResolve = null;
+      }
+
+      function showOpsConfirm(options) {
+        return new Promise((resolve) => {
+          const box = document.getElementById('ops-confirm');
+          const title = document.getElementById('ops-confirm-title');
+          const message = document.getElementById('ops-confirm-message');
+          const okBtn = document.getElementById('ops-confirm-ok');
+          const cancelBtn = document.getElementById('ops-confirm-cancel');
+          if (!box || !title || !message || !okBtn || !cancelBtn) {
+            resolve(false);
+            return;
+          }
+          opsConfirmResolve = resolve;
+          title.textContent = options.title || 'تأكيد الإجراء';
+          message.textContent = options.message || '';
+          okBtn.textContent = options.confirmText || 'تأكيد';
+          cancelBtn.textContent = options.cancelText || 'إلغاء';
+          okBtn.className = `btn ${options.confirmClass || 'ok'}`;
+          box.classList.remove('hidden');
+          cancelBtn.focus();
+        });
       }
 
       function kindTag(kind) {
@@ -790,14 +943,24 @@
             content.innerHTML = `<table><thead><tr><th>الطلب</th><th>المبلغ</th><th>النوع</th><th>الحالة</th><th></th></tr></thead><tbody>${rows.map((row) => `
               <tr>
                 <td><b>${row.name || '—'}</b><div class="sub">${fmt(row.createdAt)} · من ${row.senderNumber || ''}<br>${row.userPhone || ''}</div></td>
-                <td>${row.amount} ج.م${methodBadge(row.method)}</td>
+                <td><div class="pay-stack"><div class="amount-line">${Number(row.amount).toLocaleString('en-US')} ج.م</div>${methodBadge(row.method)}</div></td>
                 <td>${kindLabel(row.kind)}<div class="sub">${row.clinicName || ''}</div></td>
                 <td>${statusTag(row.status)}</td>
                 <td class="actions">
-                  ${row.receiptUrl ? receiptThumb(row.receiptUrl) : '—'}
+                  ${row.hasReceipt || row.receiptUrl ? receiptThumb(row) : '—'}
                   ${row.status === 'pending'
-                    ? `<button class="btn ok" data-act="/wallet-topups/${row.id}/approve" data-msg="اعتماد الشحن وإضافة ${row.amount} ج.م للرصيد؟">موافقة</button>
-                       <button class="btn danger" data-act="/wallet-topups/${row.id}/reject" data-msg="رفض طلب الشحن؟">رفض</button>`
+                    ? `<button class="btn ok" data-act="/wallet-topups/${row.id}/approve"
+                         data-confirm-title="اعتماد شحن المحفظة"
+                         data-msg="سيتم إضافة ${row.amount.toLocaleString('en-US')} ج.م لرصيد العيادة فوراً بعد الاعتماد."
+                         data-confirm-text="اعتماد الشحن"
+                         data-cancel-text="تراجع"
+                         data-confirm-class="ok">موافقة</button>
+                       <button class="btn danger" data-act="/wallet-topups/${row.id}/reject"
+                         data-confirm-title="رفض طلب الشحن"
+                         data-msg="لن يُضاف أي رصيد للعيادة. هل تريد رفض هذا الطلب؟"
+                         data-confirm-text="رفض الطلب"
+                         data-cancel-text="تراجع"
+                         data-confirm-class="danger">رفض</button>`
                     : ''}
                 </td>
               </tr>`).join('')}</tbody></table>`;
@@ -865,8 +1028,16 @@
       document.getElementById('receipt-lightbox')?.addEventListener('click', (event) => {
         if (event.target.id === 'receipt-lightbox') closeReceiptLightbox();
       });
+      document.getElementById('ops-confirm-ok')?.addEventListener('click', () => closeOpsConfirm(true));
+      document.getElementById('ops-confirm-cancel')?.addEventListener('click', () => closeOpsConfirm(false));
+      document.getElementById('ops-confirm')?.addEventListener('click', (event) => {
+        if (event.target.id === 'ops-confirm') closeOpsConfirm(false);
+      });
       document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') closeReceiptLightbox();
+        if (event.key === 'Escape') {
+          if (!document.getElementById('receipt-lightbox')?.classList.contains('hidden')) closeReceiptLightbox();
+          else if (!document.getElementById('ops-confirm')?.classList.contains('hidden')) closeOpsConfirm(false);
+        }
       });
 
       document.getElementById('content').addEventListener('click', async (event) => {
@@ -885,7 +1056,16 @@
         }
         const button = event.target.closest('[data-act]');
         if (!button) return;
-        if (button.dataset.msg && !confirm(button.dataset.msg)) return;
+        if (button.dataset.msg) {
+          const approved = await showOpsConfirm({
+            title: button.dataset.confirmTitle || 'تأكيد الإجراء',
+            message: button.dataset.msg,
+            confirmText: button.dataset.confirmText || (button.classList.contains('danger') ? 'تنفيذ' : 'تأكيد'),
+            cancelText: button.dataset.cancelText || 'إلغاء',
+            confirmClass: button.dataset.confirmClass || (button.classList.contains('danger') ? 'danger' : 'ok'),
+          });
+          if (!approved) return;
+        }
         let body = button.dataset.body || '{}';
         if (button.dataset.prompt) {
           const value = window.prompt(button.dataset.prompt);

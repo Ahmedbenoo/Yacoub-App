@@ -60,6 +60,7 @@ export enum NotificationType {
   PRESCRIPTION = 'prescription',
   LAB_RESULT = 'lab_result',
   SYSTEM = 'system',
+  WALLET = 'wallet',
 }
 
 export enum VisitStatus {

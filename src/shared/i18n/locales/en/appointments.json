@@ -110,6 +110,22 @@
       "doctorDocumentReply": {
         "title": "Reply from Dr. {{doctorName}}",
         "body": "The doctor reviewed your photo and replied in your medical record"
+      },
+      "walletTopUpSubmitted": {
+        "title": "Top-up request received",
+        "body": "Your {{amount}} EGP top-up is pending review"
+      },
+      "walletTopUpPendingOps": {
+        "title": "New wallet top-up",
+        "body": "{{requesterName}} · {{amount}} EGP · {{kindLabel}}"
+      },
+      "walletTopUpApproved": {
+        "title": "Top-up approved",
+        "body": "{{amount}} EGP was added to your wallet"
+      },
+      "walletTopUpRejected": {
+        "title": "Top-up rejected",
+        "body": "Your {{amount}} EGP top-up was rejected"
       }
     }
   },

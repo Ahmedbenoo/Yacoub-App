@@ -455,3 +455,5 @@ CREATE TABLE IF NOT EXISTS wallet_topup_requests (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE wallet_topup_requests ADD COLUMN IF NOT EXISTS balance_credited_at timestamptz;

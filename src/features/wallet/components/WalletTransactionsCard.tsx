@@ -19,12 +19,16 @@ function formatWhen(iso: string): string {
 }
 
 function amountLabel(tx: WalletTransaction): string {
+  const formatted = `${tx.amount.toLocaleString('en-US')} ج.م`;
+  if (tx.status === 'rejected') return formatted;
+  if (tx.status === 'pending') return formatted;
   const sign = tx.direction === 'in' ? '+' : '−';
-  return `${sign}${tx.amount.toLocaleString('en-US')} ج.م`;
+  return `${sign}${formatted}`;
 }
 
 function amountClass(tx: WalletTransaction): string {
-  if (tx.status === 'rejected') return 'text-slate-500';
+  if (tx.status === 'rejected') return 'text-rose-600';
+  if (tx.status === 'pending') return 'text-amber-600';
   return tx.direction === 'in' ? 'text-emerald-600' : 'text-rose-600';
 }
 
@@ -39,7 +43,13 @@ function TransactionRow({ tx }: { tx: WalletTransaction }) {
           {amountLabel(tx)}
         </Text>
       </View>
-      <Text variant="caption" muted className="text-right">
+      <Text
+        variant="caption"
+        muted={tx.status !== 'rejected' && tx.status !== 'pending'}
+        className={`text-right ${
+          tx.status === 'rejected' ? 'text-rose-600' : tx.status === 'pending' ? 'text-amber-600' : ''
+        }`}
+      >
         {tx.subtitle}
       </Text>
       <Text variant="caption" muted className="text-right">
@@ -49,19 +59,26 @@ function TransactionRow({ tx }: { tx: WalletTransaction }) {
   );
 }
 
-interface WalletTransactionsCardProps {
-  clinicId: string;
-  allTransactionsHref?: string;
-}
+type WalletTransactionsCardProps =
+  | { scope: 'clinic'; clinicId: string; allTransactionsHref?: string }
+  | { scope: 'patient'; userId: string; allTransactionsHref?: string };
 
-export function WalletTransactionsCard({ clinicId, allTransactionsHref }: WalletTransactionsCardProps) {
+export function WalletTransactionsCard(props: WalletTransactionsCardProps) {
   const router = useRouter();
-  const href = allTransactionsHref ?? '/(admin)/wallet-transactions';
+  const isClinic = props.scope === 'clinic';
+  const scopeId = isClinic ? props.clinicId : props.userId;
+  const href =
+    props.allTransactionsHref ?? (isClinic ? '/(admin)/wallet-transactions' : undefined);
 
   const query = useQuery({
-    queryKey: ['wallet-transactions', clinicId],
-    queryFn: () => walletsService.listClinicTransactions(clinicId),
-    enabled: Boolean(clinicId),
+    queryKey: ['wallet-transactions', props.scope, scopeId],
+    queryFn: () =>
+      isClinic
+        ? walletsService.listClinicTransactions(props.clinicId)
+        : walletsService.listPatientTransactions(props.userId),
+    enabled: Boolean(scopeId),
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const items = query.data ?? [];
@@ -72,7 +89,7 @@ export function WalletTransactionsCard({ clinicId, allTransactionsHref }: Wallet
     <Card className="gap-2">
       <View className="flex-row items-center justify-between gap-2">
         <Text variant="titleSm">المعاملات</Text>
-        {hasMore ? (
+        {hasMore && href ? (
           <Pressable onPress={() => router.push(href as never)} accessibilityRole="button">
             <Text variant="label" className="text-primary-600">
               كل المعاملات
@@ -81,7 +98,11 @@ export function WalletTransactionsCard({ clinicId, allTransactionsHref }: Wallet
         ) : null}
       </View>
 
-      {preview.length === 0 ? (
+      {query.isError ? (
+        <Text variant="bodySm" className="text-right text-rose-600">
+          تعذّر تحميل المعاملات — اسحب للتحديث أو جرّب تاني
+        </Text>
+      ) : preview.length === 0 ? (
         <Text variant="bodySm" muted className="text-right">
           مفيش معاملات مسجّلة لسه.
         </Text>
@@ -89,7 +110,7 @@ export function WalletTransactionsCard({ clinicId, allTransactionsHref }: Wallet
         preview.map((tx) => <TransactionRow key={tx.id} tx={tx} />)
       )}
 
-      {hasMore ? (
+      {hasMore && href ? (
         <Pressable
           onPress={() => router.push(href as never)}
           className="border-t border-slate-100 pt-3 dark:border-slate-700"

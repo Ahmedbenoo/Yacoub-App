@@ -71,6 +71,10 @@
         "title": "Lab results",
         "description": "Lab and imaging result notifications"
       },
+      "wallet": {
+        "title": "Wallet",
+        "description": "Top-up requests, approvals, and rejections"
+      },
       "system": {
         "title": "System",
         "description": "Clinic announcements and account alerts"

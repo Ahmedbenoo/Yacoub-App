@@ -146,6 +146,8 @@ export const endpoints = {
   },
   wallets: {
     myBalance: '/wallets/me/balance',
+    myTopups: '/wallets/me/topups',
+    myTransactions: '/wallets/me/transactions',
     clinicBalance: '/wallets/clinic/balance',
     topups: '/wallets/topups',
     clinicTopups: '/wallets/clinic/topups',

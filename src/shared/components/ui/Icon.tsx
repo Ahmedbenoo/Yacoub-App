@@ -1,4 +1,7 @@
+import { Image } from 'react-native';
 import { SymbolView } from 'expo-symbols';
+
+const instapayLogo = require('../../../../assets/images/instapay-logo.png');
 
 export type AppIconName =
   | 'dashboard'
@@ -84,6 +87,17 @@ interface IconProps {
 }
 
 export function Icon({ name, size = 22, color = '#0D9488' }: IconProps) {
+  if (name === 'instapay') {
+    return (
+      <Image
+        source={instapayLogo}
+        accessibilityLabel="InstaPay"
+        style={{ width: size * 3.35, height: size }}
+        resizeMode="contain"
+      />
+    );
+  }
+
   return (
     <SymbolView
       name={ICON_MAP[name]}

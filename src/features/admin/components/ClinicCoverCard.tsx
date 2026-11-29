@@ -1,8 +1,9 @@
+import { useEffect, useState } from 'react';
 import { Alert, Image, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import Toast from 'react-native-toast-message';
 
-import { useUserClinicsQuery } from '@/features/clinic/hooks/useClinicQueries';
+import { useActiveClinicQuery, useUserClinicsQuery } from '@/features/clinic/hooks/useClinicQueries';
 import { DELETED_CLINIC_PHOTO, getClinicName, visibleClinicPhotos } from '@/features/clinic/lib/formatters';
 import { clinicsService } from '@/features/clinic/services/clinics.service';
 import { Button } from '@/shared/components/ui/Button';
@@ -11,7 +12,7 @@ import { Icon } from '@/shared/components/ui/Icon';
 import { Text } from '@/shared/components/ui/Text';
 import { queryKeys } from '@/shared/api/query-keys';
 import { useLayoutDirection } from '@/shared/hooks/useLayoutDirection';
-import { pickProfileImage } from '@/shared/lib/pick-profile-image';
+import { pickGalleryImages, pickProfileImage } from '@/shared/lib/pick-profile-image';
 import { useAuthStore, useLocaleStore } from '@/shared/stores';
 
 function confirmDelete(onConfirm: () => void) {
@@ -53,20 +54,29 @@ export function ClinicCoverCard() {
   const { rowStyle } = useLayoutDirection();
   const queryClient = useQueryClient();
   const clinicsQuery = useUserClinicsQuery();
-  const clinic = clinicsQuery.data?.find((item) => item.id === clinicId) ?? clinicsQuery.data?.[0];
+  const activeClinicQuery = useActiveClinicQuery();
+  const clinic =
+    (clinicId && activeClinicQuery.data) ??
+    clinicsQuery.data?.find((item) => item.id === clinicId) ??
+    clinicsQuery.data?.[0];
+  const loadingClinic =
+    !clinic && (clinicsQuery.isLoading || (Boolean(clinicId) && activeClinicQuery.isLoading));
   const photos = visibleClinicPhotos(clinic?.photoUrls);
   const cover = photos[0];
   const gallery = photos.slice(1);
   const logo = clinic?.logoUrl;
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.clinics.all });
+  const syncClinic = (updated: { id: string }) => {
+    queryClient.setQueryData(queryKeys.clinics.detail(updated.id), updated);
+    queryClient.invalidateQueries({ queryKey: queryKeys.clinics.all });
+  };
 
   const changeCover = async () => {
     if (!clinic) return;
     const coverUrl = await pickProfileImage([16, 9]);
     if (!coverUrl) return;
-    await clinicsService.updateListing(clinic.id, { coverUrl });
-    refresh();
+    const updated = await clinicsService.updateListing(clinic.id, { coverUrl });
+    syncClinic(updated);
     Toast.show({ type: 'success', text1: 'غلاف العيادة اتسجل' });
   };
 
@@ -74,8 +84,8 @@ export function ClinicCoverCard() {
     if (!clinic) return;
     const logoUrl = await pickProfileImage([3, 1]);
     if (!logoUrl) return;
-    await clinicsService.setLogo(clinic.id, logoUrl);
-    refresh();
+    const updated = await clinicsService.setLogo(clinic.id, logoUrl);
+    syncClinic(updated);
     Toast.show({ type: 'success', text1: 'لوجو العيادة اتسجل' });
   };
 
@@ -83,18 +93,27 @@ export function ClinicCoverCard() {
     if (!clinic) return;
     const replacePhotoUrl = await pickProfileImage([16, 9]);
     if (!replacePhotoUrl) return;
-    await clinicsService.updateListing(clinic.id, { replacePhotoIndex: galleryIndex + 1, replacePhotoUrl });
-    refresh();
+    const updated = await clinicsService.updateListing(clinic.id, {
+      replacePhotoIndex: galleryIndex + 1,
+      replacePhotoUrl,
+    });
+    syncClinic(updated);
     Toast.show({ type: 'success', text1: 'صورة العيادة اتغيرت' });
   };
 
   const addPhoto = async () => {
     if (!clinic) return;
-    const photoUrl = await pickProfileImage([16, 9]);
-    if (!photoUrl) return;
-    await clinicsService.updateListing(clinic.id, { photoUrl });
-    refresh();
-    Toast.show({ type: 'success', text1: 'صورة العيادة اتضافت' });
+    const picks = await pickGalleryImages();
+    if (!picks.length) return;
+    let updated = clinic;
+    for (const photoUrl of picks) {
+      updated = await clinicsService.updateListing(clinic.id, { photoUrl });
+    }
+    syncClinic(updated);
+    Toast.show({
+      type: 'success',
+      text1: picks.length === 1 ? 'صورة العيادة اتضافت' : `اتضافت ${picks.length} صور للعيادة`,
+    });
   };
 
   const removePhoto = async (visibleIndex: number) => {
@@ -104,12 +123,12 @@ export function ClinicCoverCard() {
     const rawIndex = raw.findIndex((url) => url === target);
     if (!target || rawIndex < 0) return;
     try {
-      await clinicsService.updateListing(clinic.id, {
+      const updated = await clinicsService.updateListing(clinic.id, {
         removePhotoIndex: rawIndex,
         replacePhotoIndex: rawIndex,
         replacePhotoUrl: DELETED_CLINIC_PHOTO,
       });
-      refresh();
+      syncClinic(updated);
       Toast.show({ type: 'success', text1: 'الصورة اتحذفت' });
     } catch {
       Toast.show({ type: 'error', text1: 'مقدرناش نحذف الصورة' });
@@ -119,23 +138,59 @@ export function ClinicCoverCard() {
   const removeLogo = async () => {
     if (!clinic) return;
     try {
-      await clinicsService.updateListing(clinic.id, { clearLogo: true });
-      refresh();
+      const updated = await clinicsService.updateListing(clinic.id, { clearLogo: true });
+      syncClinic(updated);
       Toast.show({ type: 'success', text1: 'اللوجو اتحذف' });
     } catch {
       Toast.show({ type: 'error', text1: 'مقدرناش نحذف اللوجو' });
     }
   };
 
-  if (!clinic) return null;
+  const [coverBroken, setCoverBroken] = useState(false);
+  useEffect(() => {
+    setCoverBroken(false);
+  }, [cover, clinic?.id]);
+
+  if (loadingClinic) {
+    return (
+      <Card className="gap-3 overflow-hidden p-0">
+        <View className="h-40 bg-slate-200 dark:bg-slate-800" />
+        <View className="gap-3 px-4 pb-4">
+          <View className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-800" />
+          <View className="h-12 w-full rounded-xl bg-slate-100 dark:bg-slate-800/80" />
+        </View>
+      </Card>
+    );
+  }
+
+  if (!clinic) {
+    return (
+      <Card className="gap-2">
+        <Text variant="titleSm">غلاف ولوجو العيادة</Text>
+        <Text variant="bodySm" muted className="text-right leading-5">
+          اختار الفرع النشط من «الفروع» في القائمة تحت، عشان ترفع الغلاف واللوجو اللي بيظهروا للمرضى.
+        </Text>
+      </Card>
+    );
+  }
 
   return (
     <Card className="gap-3 overflow-hidden p-0">
-      {cover ? (
-        <Image source={{ uri: cover }} style={{ width: '100%', height: 168 }} accessibilityIgnoresInvertColors />
+      {cover && !coverBroken ? (
+        <Image
+          source={{ uri: cover }}
+          style={{ width: '100%', height: 168 }}
+          accessibilityIgnoresInvertColors
+          onError={() => setCoverBroken(true)}
+        />
       ) : (
-        <View className="h-40 items-center justify-center bg-primary-600">
+        <View className="h-40 items-center justify-center gap-2 bg-primary-600 px-4">
           <Icon name="camera" size={28} color="#FFFFFF" />
+          {coverBroken ? (
+            <Text variant="caption" className="text-center text-white/90">
+              الصورة مش موجودة على السيرفر — ارفع الغلاف من جديد
+            </Text>
+          ) : null}
         </View>
       )}
       <View className="gap-3 px-4 pb-4">
@@ -263,7 +318,7 @@ export function ClinicCoverCard() {
               </View>
             </ScrollView>
           ) : null}
-          <Button title="إضافة صورة" variant="outline" fullWidth onPress={() => void addPhoto()} />
+          <Button title="إضافة صور" variant="outline" fullWidth onPress={() => void addPhoto()} />
         </View>
       </View>
     </Card>

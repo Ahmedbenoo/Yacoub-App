@@ -13,6 +13,7 @@ import { Screen } from '@/shared/components/layout/Screen';
 import { Button } from '@/shared/components/ui/Button';
 import { Card } from '@/shared/components/ui/Card';
 import { FormInput } from '@/shared/components/form/FormInput';
+import { FormLocationUrlField } from '@/shared/components/form/FormLocationUrlField';
 import { FormSelect } from '@/shared/components/form/FormSelect';
 
 type AddClinicForm = z.infer<typeof addClinicSchema>;
@@ -51,12 +52,7 @@ export function AdminAddClinicScreen() {
           <FormInput control={control} name="phone" label={t('doctors.phone')} keyboardType="phone-pad" />
           <FormInput control={control} name="city" label={t('clinic.city')} />
           <FormInput control={control} name="street" label={t('clinic.street')} />
-          <FormInput
-            control={control}
-            name="locationUrl"
-            label={t('clinic.locationUrl')}
-            autoCapitalize="none"
-          />
+          <FormLocationUrlField control={control} name="locationUrl" label={t('clinic.locationUrl')} />
         </Card>
 
         <Button

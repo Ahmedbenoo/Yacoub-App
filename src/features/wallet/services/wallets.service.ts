@@ -1,5 +1,6 @@
+import { topUpsToTransactions } from '@/features/wallet/lib/topup-transactions';
 import { env } from '@/config/env';
-import { apiClient } from '@/shared/api/client';
+import { apiClient, normalizeApiError } from '@/shared/api/client';
 import { endpoints } from '@/shared/api/endpoints';
 import {
   mockWalletService,
@@ -59,6 +60,35 @@ export const walletsService = {
       params: { clinicId },
     });
     return response.data.data;
+  },
+
+  async listPatientTopUpRequests(userId: string) {
+    if (!usesRealSession()) return mockWalletService.listPatientTopUpRequests(userId);
+    try {
+      const response = await apiClient.get<ApiResponse<unknown[]>>(endpoints.wallets.myTopups);
+      return response.data.data;
+    } catch (error) {
+      const apiError = normalizeApiError(error);
+      if (apiError.status === 404 || apiError.status === 405) {
+        return [];
+      }
+      throw error;
+    }
+  },
+
+  async listPatientTransactions(userId: string): Promise<WalletTransaction[]> {
+    if (!usesRealSession()) return mockWalletService.listPatientTransactions(userId);
+    try {
+      const response = await apiClient.get<ApiResponse<WalletTransaction[]>>(endpoints.wallets.myTransactions);
+      return response.data.data;
+    } catch (error) {
+      const apiError = normalizeApiError(error);
+      if (apiError.status === 404 || apiError.status === 405) {
+        const topups = await this.listPatientTopUpRequests(userId);
+        return topUpsToTransactions(topups);
+      }
+      throw error;
+    }
   },
 
   async listClinicTransactions(clinicId: string): Promise<WalletTransaction[]> {

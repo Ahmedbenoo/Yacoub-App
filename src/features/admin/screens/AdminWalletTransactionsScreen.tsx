@@ -11,7 +11,7 @@ export function AdminWalletTransactionsScreen() {
   const clinicId = useAuthStore((s) => s.activeClinicId) ?? useAuthStore((s) => s.user?.clinicId) ?? '';
 
   const query = useQuery({
-    queryKey: ['wallet-transactions', clinicId],
+    queryKey: ['wallet-transactions', 'clinic', clinicId],
     queryFn: () => walletsService.listClinicTransactions(clinicId),
     enabled: Boolean(clinicId),
   });

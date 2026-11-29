@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 
-import { db } from './db.js';
-import { storeImage } from './files.js';
+import { db, type AppDatabase, withTransaction } from './db.js';
+import { storeWalletReceipt, uploadsRoot } from './files.js';
+import { pushNotification } from './notifications.js';
 
 export type WalletTopUpMethod = 'instapay' | 'wallet';
 export type WalletTopUpKind = 'patient' | 'clinic';
@@ -21,12 +24,49 @@ async function assertClinicStaff(userId: string, clinicId: string): Promise<void
   if (!result.rows[0]) throw httpError(403, 'FORBIDDEN', 'مش مسموح لك على العيادة دي');
 }
 
-async function ensureAccount(ownerKind: 'user' | 'clinic', ownerId: string): Promise<void> {
-  await db.query(
+async function ensureAccount(
+  ownerKind: 'user' | 'clinic',
+  ownerId: string,
+  conn: AppDatabase = db,
+): Promise<void> {
+  await conn.query(
     `INSERT INTO wallet_accounts (id, owner_kind, owner_id, balance)
      VALUES ($1, $2, $3, 0)
      ON CONFLICT (owner_kind, owner_id) DO NOTHING`,
     [`wallet-${ownerKind}-${ownerId}`, ownerKind, ownerId],
+  );
+}
+
+function topUpWalletTarget(row: Pick<TopUpRow, 'kind' | 'clinic_id' | 'user_id'>): {
+  ownerKind: 'user' | 'clinic';
+  ownerId: string;
+} {
+  const ownerKind = row.kind === 'clinic' ? 'clinic' : 'user';
+  const ownerId = row.kind === 'clinic' ? String(row.clinic_id) : row.user_id;
+  if (ownerKind === 'clinic' && !row.clinic_id) {
+    throw httpError(400, 'INVALID_REQUEST', 'طلب شحن العيادة من غير عيادة');
+  }
+  return { ownerKind, ownerId };
+}
+
+async function creditTopUpBalance(conn: AppDatabase, row: TopUpRow): Promise<void> {
+  const { ownerKind, ownerId } = topUpWalletTarget(row);
+  await ensureAccount(ownerKind, ownerId, conn);
+  const credited = await conn.query<{ id: string }>(
+    `UPDATE wallet_accounts
+     SET balance = balance + $3, updated_at = now()
+     WHERE owner_kind = $1 AND owner_id = $2
+     RETURNING id`,
+    [ownerKind, ownerId, Number(row.amount)],
+  );
+  if (!credited.rows[0]) {
+    throw httpError(500, 'CREDIT_FAILED', 'تعذر إضافة الرصيد للمحفظة');
+  }
+  await conn.query(
+    `UPDATE wallet_topup_requests
+     SET balance_credited_at = now(), updated_at = now()
+     WHERE id = $1 AND balance_credited_at IS NULL`,
+    [row.id],
   );
 }
 
@@ -69,7 +109,7 @@ export async function createTopUpRequest(input: {
   }
   let receipt: string;
   try {
-    receipt = storeImage(input.receiptUrl.trim(), 'wallet-receipts');
+    receipt = storeWalletReceipt(input.receiptUrl.trim());
   } catch {
     throw httpError(400, 'INVALID_RECEIPT', 'صورة الإيصال مش صالحة');
   }
@@ -90,7 +130,9 @@ export async function createTopUpRequest(input: {
       receipt ?? null,
     ],
   );
-  return getTopUpById(id);
+  const created = await getTopUpById(id);
+  await notifyWalletTopUpSubmitted(created);
+  return created;
 }
 
 async function getTopUpById(id: string) {
@@ -137,6 +179,81 @@ function mapTopUp(row: TopUpRow) {
   };
 }
 
+type PublicTopUp = Awaited<ReturnType<typeof getTopUpById>>;
+
+function walletNotificationData(topUp: PublicTopUp): Record<string, string> {
+  const amount = Number(topUp.amount).toLocaleString('en-US');
+  const data: Record<string, string> = {
+    topUpId: topUp.id,
+    amount,
+    kind: topUp.kind,
+    requesterName: topUp.name,
+  };
+  if (topUp.clinicId) data.clinicId = topUp.clinicId;
+  return data;
+}
+
+async function listPlatformNotifierUserIds(): Promise<string[]> {
+  const result = await db.query<{ id: string }>(
+    `SELECT id FROM users
+     WHERE COALESCE(is_platform_admin, false) = true
+        OR platform_role IN ('super_admin', 'admin')`,
+  );
+  return result.rows.map((row) => row.id);
+}
+
+async function notifyWalletTopUpSubmitted(topUp: PublicTopUp): Promise<void> {
+  const data = walletNotificationData(topUp);
+  const amount = data.amount;
+  const kindLabel = topUp.kind === 'clinic' ? 'عيادة' : 'مريض';
+
+  await pushNotification({
+    userId: topUp.userId,
+    type: 'wallet',
+    messageKey: 'walletTopUpSubmitted',
+    title: 'طلب الشحن وصل',
+    body: `طلب شحن ${amount} ج.م قيد مراجعة الإدارة`,
+    data,
+  });
+
+  const admins = await listPlatformNotifierUserIds();
+  for (const adminId of admins) {
+    if (adminId === topUp.userId) continue;
+    await pushNotification({
+      userId: adminId,
+      type: 'wallet',
+      messageKey: 'walletTopUpPendingOps',
+      title: 'طلب شحن جديد',
+      body: `${topUp.name} · ${amount} ج.م · ${kindLabel}`,
+      data: { ...data, kindLabel },
+    });
+  }
+}
+
+async function notifyWalletTopUpReviewed(topUp: PublicTopUp, outcome: 'approved' | 'rejected'): Promise<void> {
+  const data = { ...walletNotificationData(topUp), status: outcome };
+  const amount = data.amount;
+  if (outcome === 'approved') {
+    await pushNotification({
+      userId: topUp.userId,
+      type: 'wallet',
+      messageKey: 'walletTopUpApproved',
+      title: 'تم اعتماد الشحن',
+      body: `اتضاف ${amount} ج.م لرصيد المحفظة`,
+      data,
+    });
+    return;
+  }
+  await pushNotification({
+    userId: topUp.userId,
+    type: 'wallet',
+    messageKey: 'walletTopUpRejected',
+    title: 'طلب الشحن مرفوض',
+    body: `طلب شحن ${amount} ج.م اترفض من الإدارة`,
+    data,
+  });
+}
+
 export async function listClinicTopUps(clinicId: string, userId: string) {
   await assertClinicStaff(userId, clinicId);
   const result = await db.query<TopUpRow>(
@@ -151,10 +268,21 @@ export async function listClinicTopUps(clinicId: string, userId: string) {
   return result.rows.map(mapTopUp);
 }
 
-export async function listClinicWalletTransactions(clinicId: string, userId: string) {
-  await assertClinicStaff(userId, clinicId);
-  const topups = await listClinicTopUps(clinicId, userId);
-  return topups.map((item) => ({
+export async function listPatientTopUps(userId: string) {
+  const result = await db.query<TopUpRow>(
+    `SELECT id, kind, clinic_id, user_id, requester_name, amount, method, sender_number, receipt_url,
+            status, created_at, reviewed_at
+     FROM wallet_topup_requests
+     WHERE user_id = $1 AND kind = 'patient'
+     ORDER BY created_at DESC
+     LIMIT 100`,
+    [userId],
+  );
+  return result.rows.map(mapTopUp);
+}
+
+function topUpToWalletTransaction(item: ReturnType<typeof mapTopUp>, clinicId?: string) {
+  return {
     id: item.id,
     clinicId,
     title: item.status === 'pending' ? 'طلب شحن' : item.status === 'approved' ? 'شحن رصيد' : 'شحن مرفوض',
@@ -166,9 +294,20 @@ export async function listClinicWalletTransactions(clinicId: string, userId: str
           : 'مرفوض من الإدارة',
     amount: item.amount,
     direction: 'in' as const,
-    status: item.status === 'pending' ? 'pending' : item.status === 'approved' ? 'completed' : 'rejected',
+    status: item.status === 'pending' ? ('pending' as const) : item.status === 'approved' ? ('completed' as const) : ('rejected' as const),
     createdAt: item.createdAt,
-  }));
+  };
+}
+
+export async function listPatientWalletTransactions(userId: string) {
+  const topups = await listPatientTopUps(userId);
+  return topups.map((item) => topUpToWalletTransaction(item));
+}
+
+export async function listClinicWalletTransactions(clinicId: string, userId: string) {
+  await assertClinicStaff(userId, clinicId);
+  const topups = await listClinicTopUps(clinicId, userId);
+  return topups.map((item) => topUpToWalletTransaction(item, clinicId));
 }
 
 export async function countPendingTopUps(): Promise<number> {
@@ -213,44 +352,104 @@ export async function listTopUpsForOps(status?: string, q?: string) {
      LIMIT 200`,
     params,
   );
-  return result.rows.map((row) => ({
-    ...mapTopUp(row),
-    userPhone: row.user_phone ?? undefined,
-    clinicName: row.clinic_name ?? undefined,
-  }));
+  return result.rows.map((row) => {
+    const mapped = mapTopUp(row);
+    const stored = row.receipt_url?.trim() ?? '';
+    const hasReceipt = Boolean(stored);
+    return {
+      ...mapped,
+      userPhone: row.user_phone ?? undefined,
+      clinicName: row.clinic_name ?? undefined,
+      hasReceipt,
+      receiptUrl: stored.startsWith('data:') ? undefined : mapped.receiptUrl,
+    };
+  });
+}
+
+export async function readTopUpReceiptImage(id: string): Promise<{ mime: string; body: Buffer } | null> {
+  const result = await db.query<{ receipt_url: string | null }>(
+    `SELECT receipt_url FROM wallet_topup_requests WHERE id = $1`,
+    [id],
+  );
+  const stored = result.rows[0]?.receipt_url?.trim();
+  if (!stored) return null;
+
+  const dataMatch = stored.match(/^data:([^;,]+);base64,([\s\S]+)$/);
+  if (dataMatch?.[1] && dataMatch[2]) {
+    return { mime: dataMatch[1], body: Buffer.from(dataMatch[2], 'base64') };
+  }
+
+  if (stored.startsWith('/uploads/')) {
+    const relative = stored.replace(/^\/uploads\//, '').replace(/\.\./g, '');
+    const filePath = path.join(uploadsRoot, relative);
+    if (!existsSync(filePath)) return null;
+    const body = readFileSync(filePath);
+    const ext = path.extname(filePath).toLowerCase();
+    const mime =
+      ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : ext === '.gif' ? 'image/gif' : 'image/jpeg';
+    return { mime, body };
+  }
+
+  return null;
 }
 
 export async function approveTopUp(opsUserId: string, id: string) {
-  const result = await db.query<TopUpRow>(
+  await withTransaction(async (tx) => {
+    const result = await tx.query<TopUpRow>(
+      `SELECT id, kind, clinic_id, user_id, requester_name, amount, method, sender_number, receipt_url,
+              status, created_at, reviewed_at
+       FROM wallet_topup_requests WHERE id = $1 FOR UPDATE`,
+      [id],
+    );
+    const row = result.rows[0];
+    if (!row) throw httpError(404, 'NOT_FOUND', 'طلب الشحن مش موجود');
+    if (row.status !== 'pending') throw httpError(409, 'ALREADY_REVIEWED', 'الطلب اتحسم قبل كده');
+
+    await creditTopUpBalance(tx, row);
+
+    await tx.query(
+      `UPDATE wallet_topup_requests
+       SET status = 'approved', reviewed_by = $2, reviewed_at = now(), updated_at = now()
+       WHERE id = $1`,
+      [id, opsUserId],
+    );
+  });
+  const approved = await getTopUpById(id);
+  await notifyWalletTopUpReviewed(approved, 'approved');
+  return approved;
+}
+
+/** طلبات «موافق عليها» من غير ما الرصيد اتضاف (إعادة تشغيل أو خطأ قديم) */
+export async function repairUncreditedApprovedTopUps(): Promise<number> {
+  const pendingCredit = await db.query<TopUpRow>(
     `SELECT id, kind, clinic_id, user_id, requester_name, amount, method, sender_number, receipt_url,
             status, created_at, reviewed_at
-     FROM wallet_topup_requests WHERE id = $1`,
-    [id],
+     FROM wallet_topup_requests
+     WHERE status = 'approved' AND balance_credited_at IS NULL
+     ORDER BY created_at ASC`,
   );
-  const row = result.rows[0];
-  if (!row) throw httpError(404, 'NOT_FOUND', 'طلب الشحن مش موجود');
-  if (row.status !== 'pending') throw httpError(409, 'ALREADY_REVIEWED', 'الطلب اتحسم قبل كده');
-
-  const ownerKind = row.kind === 'clinic' ? 'clinic' : 'user';
-  const ownerId = row.kind === 'clinic' ? String(row.clinic_id) : row.user_id;
-  if (ownerKind === 'clinic' && !row.clinic_id) {
-    throw httpError(400, 'INVALID_REQUEST', 'طلب شحن العيادة من غير عيادة');
+  let repaired = 0;
+  for (const row of pendingCredit.rows) {
+    try {
+      await withTransaction(async (tx) => {
+        const locked = await tx.query<TopUpRow>(
+          `SELECT id, kind, clinic_id, user_id, requester_name, amount, method, sender_number, receipt_url,
+                  status, created_at, reviewed_at
+           FROM wallet_topup_requests
+           WHERE id = $1 AND status = 'approved' AND balance_credited_at IS NULL
+           FOR UPDATE`,
+          [row.id],
+        );
+        const current = locked.rows[0];
+        if (!current) return;
+        await creditTopUpBalance(tx, current);
+      });
+      repaired += 1;
+    } catch (error) {
+      console.error('wallet top-up credit repair failed', row.id, error);
+    }
   }
-  await ensureAccount(ownerKind, ownerId);
-
-  await db.query(
-    `UPDATE wallet_topup_requests
-     SET status = 'approved', reviewed_by = $2, reviewed_at = now(), updated_at = now()
-     WHERE id = $1`,
-    [id, opsUserId],
-  );
-  await db.query(
-    `UPDATE wallet_accounts
-     SET balance = balance + $3, updated_at = now()
-     WHERE owner_kind = $1 AND owner_id = $2`,
-    [ownerKind, ownerId, Number(row.amount)],
-  );
-  return getTopUpById(id);
+  return repaired;
 }
 
 export async function rejectTopUp(opsUserId: string, id: string) {
@@ -267,5 +466,7 @@ export async function rejectTopUp(opsUserId: string, id: string) {
      WHERE id = $1`,
     [id, opsUserId],
   );
-  return getTopUpById(id);
+  const rejected = await getTopUpById(id);
+  await notifyWalletTopUpReviewed(rejected, 'rejected');
+  return rejected;
 }
