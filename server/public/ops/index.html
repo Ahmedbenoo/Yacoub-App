@@ -53,12 +53,16 @@
         justify-content: center;
         padding: 12px 14px 8px;
       }
-      .brand img {
-        width: auto;
-        height: 36px;
-        max-width: 168px;
+      .brand img,
+      .login-logo {
+        width: 100%;
+        max-width: 200px;
+        height: auto;
+        max-height: 52px;
         object-fit: contain;
         object-position: center;
+        display: block;
+        margin: 0 auto 10px;
       }
       header {
         grid-column: 2;
@@ -401,6 +405,7 @@
   </head>
   <body>
     <div id="login" class="card login">
+      <img class="login-logo" src="/ops/logo-munjiz.png" alt="منجز طبي" width="200" height="52" />
       <h1>إدارة منصة منجز طبي</h1>
       <div class="sub">لوحة لصاحب التطبيق: النمو، كل العيادات، وكل المرضى. مش لأصحاب العيادات ولا للدكاترة.</div>
       <form id="login-form">
