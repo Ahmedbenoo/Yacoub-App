@@ -536,10 +536,10 @@
 
       function receiptThumb(row) {
         if (!row?.hasReceipt && !row?.receiptUrl) return '—';
-        if (row.hasReceipt && row.receiptAvailable === false) {
-          return `<span class="receipt-thumb missing-receipt" title="الصورة اتمسحت من قرص السيرفر المؤقت. اطلب من العميل إعادة رفع الإيصال أو أعد إرسال الطلب من التطبيق.">صورة مفقودة</span>`;
+        if (row.hasReceipt && row.receiptAvailable !== true) {
+          return `<span class="receipt-thumb missing-receipt" title="الصورة اتمسحت من قرص السيرفر المؤقت أو طلب قديم. اطلب من العميل إرسال طلب شحن جديد بصورة الإيصال.">صورة مفقودة</span>`;
         }
-        if (row.id && row.hasReceipt) {
+        if (row.id && row.hasReceipt && row.receiptAvailable === true) {
           return `<button type="button" class="receipt-thumb" data-receipt-id="${escapeAttr(row.id)}" title="عرض الإيصال"><span class="sub">جاري التحميل…</span></button>`;
         }
         const resolved = row.receiptUrl ? resolveReceiptUrl(row.receiptUrl) : '';
@@ -552,11 +552,12 @@
       }
 
       async function fetchReceiptObjectUrl(id) {
-        const access = token();
-        if (!access || !id) return null;
-        const res = await fetch(`${API}/wallet-topups/${encodeURIComponent(id)}/receipt`, {
-          headers: { authorization: 'Bearer ' + access },
-        });
+        const headers = () => (token() ? { authorization: 'Bearer ' + token() } : {});
+        if (!id) return null;
+        let res = await fetch(`${API}/wallet-topups/${encodeURIComponent(id)}/receipt`, { headers: headers() });
+        if (res.status === 401 && (await refreshAccess())) {
+          res = await fetch(`${API}/wallet-topups/${encodeURIComponent(id)}/receipt`, { headers: headers() });
+        }
         if (!res.ok) return null;
         const blob = await res.blob();
         if (!blob.size) return null;

@@ -46,19 +46,42 @@ function parseDataImage(trimmed: string): { mime: string; body: Buffer } {
   return { mime: encoded[1], body };
 }
 
-/** Wallet receipts on Render: disk is ephemeral — keep data URL in Postgres instead. */
+/** Wallet receipts: always persist `data:` in DB — Render disk is ephemeral. */
 export function storeWalletReceipt(value: string): string {
   const trimmed = value.trim();
   if (!trimmed) throw httpError(400, 'VALIDATION_ERROR', 'Image is required');
   if (trimmed.startsWith('/uploads/')) return trimmed;
   if (trimmed.startsWith('data:')) {
     parseDataImage(trimmed);
-    if (process.env.DATABASE_URL?.trim()) {
-      return trimmed;
-    }
-    return storeImage(trimmed, 'wallet-receipts');
+    return trimmed;
   }
   return storeImage(trimmed, 'wallet-receipts');
+}
+
+export function uploadRelativePath(stored: string): string | null {
+  const value = stored.trim();
+  if (!value) return null;
+  if (value.startsWith('/uploads/') || value.startsWith('uploads/')) {
+    return value.replace(/^\/?uploads\//, '').replace(/\.\./g, '');
+  }
+  try {
+    const url = new URL(value);
+    const match = url.pathname.match(/^\/uploads\/(.+)$/i);
+    if (match?.[1]) return match[1].replace(/\.\./g, '');
+  } catch {
+    /* not a URL */
+  }
+  return null;
+}
+
+export function isDataImageReadable(stored: string): boolean {
+  const match = stored.trim().match(/^data:([^;,]+);base64,([\s\S]+)$/i);
+  if (!match?.[2]) return false;
+  try {
+    return Buffer.from(match[2].replace(/\s/g, ''), 'base64').length > 0;
+  } catch {
+    return false;
+  }
 }
 
 export function storeImage(value: string, folder: string): string {

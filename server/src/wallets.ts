@@ -3,7 +3,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { db, type AppDatabase, withTransaction } from './db.js';
-import { storeWalletReceipt, uploadsRoot } from './files.js';
+import {
+  isDataImageReadable,
+  storeWalletReceipt,
+  uploadRelativePath,
+  uploadsRoot,
+} from './files.js';
 import { pushNotification } from './notifications.js';
 
 export type WalletTopUpMethod = 'instapay' | 'wallet';
@@ -374,16 +379,12 @@ export async function listTopUpsForOps(status?: string, q?: string) {
   });
 }
 
-/** Disk uploads on Render are wiped on deploy; data URLs in Postgres persist. */
 function isReceiptReadable(stored: string): boolean {
   const value = stored.trim();
   if (!value) return false;
-  if (/^data:[^;,]+;base64,.+/i.test(value)) return true;
-  if (value.startsWith('http://') || value.startsWith('https://')) return true;
-  if (value.startsWith('/uploads/') || value.startsWith('uploads/')) {
-    const relative = value.replace(/^\/?uploads\//, '').replace(/\.\./g, '');
-    return existsSync(path.join(uploadsRoot, relative));
-  }
+  if (value.startsWith('data:')) return isDataImageReadable(value);
+  const relative = uploadRelativePath(value);
+  if (relative) return existsSync(path.join(uploadsRoot, relative));
   return false;
 }
 
@@ -401,8 +402,8 @@ export async function readTopUpReceiptImage(id: string): Promise<{ mime: string;
     if (body.length > 0) return { mime: dataMatch[1], body };
   }
 
-  if (stored.startsWith('/uploads/') || stored.startsWith('uploads/')) {
-    const relative = stored.replace(/^\/?uploads\//, '').replace(/\.\./g, '');
+  const relative = uploadRelativePath(stored);
+  if (relative) {
     const filePath = path.join(uploadsRoot, relative);
     if (!existsSync(filePath)) return null;
     const body = readFileSync(filePath);
