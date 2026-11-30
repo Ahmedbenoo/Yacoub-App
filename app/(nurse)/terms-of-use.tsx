@@ -1,0 +1,1 @@
+export { TermsOfUseScreen as default } from '@/features/legal/screens/LegalWebDocumentScreen';

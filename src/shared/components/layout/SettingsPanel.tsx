@@ -18,7 +18,6 @@ import { cn, themeBg } from '@/shared/lib/utils';
 import { getChangePasswordRoute, getEditProfileRoute, getSettingsPageHref } from '@/shared/navigation/routes';
 import { useAuthStore, useLocaleStore, useThemeStore } from '@/shared/stores';
 import { useResolvedColorScheme } from '@/shared/hooks/useTheme';
-import { LegalSettingsCard } from '@/shared/components/legal/LegalLinks';
 import { Locale, ThemeMode, UserRole } from '@/shared/types/enums';
 
 interface SettingsPanelProps {
@@ -225,8 +224,6 @@ export function SettingsPanel({
         />
       ) : null}
 
-      <LegalSettingsCard />
-
       {showSharedSettings ? (
         <>
           <SettingsNavRow
@@ -243,6 +240,19 @@ export function SettingsPanel({
           />
         </>
       ) : null}
+
+      <SettingsNavRow
+        title={tc('settings.privacyPolicy')}
+        subtitle={tc('settings.privacyPolicySubtitle')}
+        icon="records"
+        href={getSettingsPageHref(activeRole, 'privacy-policy')}
+      />
+      <SettingsNavRow
+        title={tc('settings.termsOfUse')}
+        subtitle={tc('settings.termsOfUseSubtitle')}
+        icon="profile"
+        href={getSettingsPageHref(activeRole, 'terms-of-use')}
+      />
 
       <Pressable
         onPress={() => logoutMutation.mutate()}

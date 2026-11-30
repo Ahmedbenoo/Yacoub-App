@@ -78,7 +78,14 @@ export function getRoleAreaPath(role: UserRole | null): string {
   }
 }
 
-export type SettingsPage = 'language' | 'theme' | 'notification-settings' | 'roles' | 'active-clinic';
+export type SettingsPage =
+  | 'language'
+  | 'theme'
+  | 'notification-settings'
+  | 'roles'
+  | 'active-clinic'
+  | 'privacy-policy'
+  | 'terms-of-use';
 
 export function getSettingsPageHref(role: UserRole | null, page: SettingsPage): Href {
   return `${getRoleAreaPath(role)}/${page}` as Href;

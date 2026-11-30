@@ -29,6 +29,8 @@ export default function DoctorLayout() {
       <Stack.Screen name="theme" />
       <Stack.Screen name="edit-profile" />
       <Stack.Screen name="change-password" />
+      <Stack.Screen name="privacy-policy" />
+      <Stack.Screen name="terms-of-use" />
     </Stack>
   );
 }

@@ -4,6 +4,13 @@ const { getDefaultConfig } = require('expo/metro-config');
 const { withNativeWind } = require('nativewind/metro');
 
 const config = getDefaultConfig(__dirname);
+
+config.resolver.blockList = [
+  ...(config.resolver.blockList ?? []),
+  /[/\\]server[/\\]\.wwebjs_auth[/\\].*/,
+  /[/\\]server[/\\]data[/\\].*/,
+];
+
 const previousGetTransformOptions = config.transformer.getTransformOptions;
 
 config.transformer.getTransformOptions = async (entryPoints, options, getDependenciesOf) => {

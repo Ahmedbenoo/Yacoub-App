@@ -45,6 +45,8 @@ export default function AdminLayout() {
       <Stack.Screen name="lab-results/[id]" />
       <Stack.Screen name="edit-profile" />
       <Stack.Screen name="change-password" />
+      <Stack.Screen name="privacy-policy" />
+      <Stack.Screen name="terms-of-use" />
     </Stack>
   );
 }
