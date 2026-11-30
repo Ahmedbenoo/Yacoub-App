@@ -32,7 +32,15 @@
     "title": "حدث خطأ ما",
     "description": "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى."
   },
+  "legal": {
+    "consentHint": "بإنشاء حساب أو استخدام التطبيق فإنك توافق على:",
+    "openFailed": "تعذر فتح الرابط."
+  },
   "settings": {
+    "privacyPolicy": "سياسة الخصوصية",
+    "privacyPolicySubtitle": "كيف نتعامل مع بياناتك",
+    "termsOfUse": "شروط الاستخدام",
+    "termsOfUseSubtitle": "قواعد استخدام منجز طبي",
     "subscription": "الاشتراك",
     "pushNotifications": "الإشعارات",
     "pushEnabled": "مفعّلة",

@@ -13,12 +13,18 @@ import {
   forgotPasswordSchema,
   type ForgotPasswordFormData,
 } from '@/features/auth/schemas/auth.schemas';
+import { router } from 'expo-router';
+
 import { useForgotPasswordMutation } from '@/features/auth/hooks/useAuthMutations';
+import { env } from '@/config/env';
+import { LegalLinksFooter } from '@/shared/components/legal/LegalLinks';
+import { Card } from '@/shared/components/ui/Card';
 
 export function ForgotPasswordScreen() {
   useGuestGuard();
   const { t } = useTranslation('auth');
   const mutation = useForgotPasswordMutation();
+  const whatsappReset = env.whatsappOtpEnabled;
 
   const { control, handleSubmit } = useForm<ForgotPasswordFormData>({
     resolver: zodResolver(forgotPasswordSchema),
@@ -34,27 +40,38 @@ export function ForgotPasswordScreen() {
             {t('forgotPassword.title')}
           </Text>
           <Text variant="body" muted>
-            {t('forgotPassword.subtitle')}
+            {whatsappReset ? t('forgotPassword.subtitle') : t('forgotPassword.unavailableSubtitle')}
           </Text>
         </View>
 
-        <View className="gap-4">
-          <FormInput
-            control={control}
-            name="phone"
-            label={t('forgotPassword.phone')}
-            placeholder={t('forgotPassword.phonePlaceholder')}
-            keyboardType="phone-pad"
-            autoCapitalize="none"
-          />
-          <Button
-            title={t('forgotPassword.sendCode')}
-            onPress={handleSubmit((data) => mutation.mutate(data))}
-            loading={mutation.isPending}
-            fullWidth
-            size="lg"
-          />
-        </View>
+        {!whatsappReset ? (
+          <View className="gap-4">
+            <Card className="gap-2 bg-slate-50 dark:bg-slate-800/60">
+              <Text variant="body">{t('forgotPassword.unavailableBody')}</Text>
+            </Card>
+            <Button title={t('forgotPassword.backToLogin')} onPress={() => router.back()} fullWidth size="lg" />
+            <LegalLinksFooter />
+          </View>
+        ) : (
+          <View className="gap-4">
+            <FormInput
+              control={control}
+              name="phone"
+              label={t('forgotPassword.phone')}
+              placeholder={t('forgotPassword.phonePlaceholder')}
+              keyboardType="phone-pad"
+              autoCapitalize="none"
+            />
+            <Button
+              title={t('forgotPassword.sendCode')}
+              onPress={handleSubmit((data) => mutation.mutate(data))}
+              loading={mutation.isPending}
+              fullWidth
+              size="lg"
+            />
+            <LegalLinksFooter />
+          </View>
+        )}
       </View>
     </Screen>
   );

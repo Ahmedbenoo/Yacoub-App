@@ -18,6 +18,7 @@ import { cn, themeBg } from '@/shared/lib/utils';
 import { getChangePasswordRoute, getEditProfileRoute, getSettingsPageHref } from '@/shared/navigation/routes';
 import { useAuthStore, useLocaleStore, useThemeStore } from '@/shared/stores';
 import { useResolvedColorScheme } from '@/shared/hooks/useTheme';
+import { LegalSettingsCard } from '@/shared/components/legal/LegalLinks';
 import { Locale, ThemeMode, UserRole } from '@/shared/types/enums';
 
 interface SettingsPanelProps {
@@ -223,6 +224,8 @@ export function SettingsPanel({
           href={getSettingsPageHref(activeRole, 'active-clinic')}
         />
       ) : null}
+
+      <LegalSettingsCard />
 
       {showSharedSettings ? (
         <>

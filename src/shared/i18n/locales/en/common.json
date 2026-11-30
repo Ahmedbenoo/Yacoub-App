@@ -32,7 +32,15 @@
     "title": "Something went wrong",
     "description": "An unexpected error occurred. Please try again."
   },
+  "legal": {
+    "consentHint": "By creating an account or using the app you agree to:",
+    "openFailed": "Could not open the link."
+  },
   "settings": {
+    "privacyPolicy": "Privacy policy",
+    "privacyPolicySubtitle": "How we handle your data",
+    "termsOfUse": "Terms of use",
+    "termsOfUseSubtitle": "Rules for using Munjez Tibi",
     "subscription": "Subscription",
     "pushNotifications": "Push notifications",
     "pushEnabled": "Enabled",

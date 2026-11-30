@@ -5,7 +5,14 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 
-import { useRequestLoginOtpMutation, useRegisterDoctorMutation, useVerifyLoginOtpMutation } from '@/features/auth/hooks/useAuthMutations';
+import {
+  useRegisterDoctorMutation,
+  useRegisterMutation,
+  useRequestLoginOtpMutation,
+  useVerifyLoginOtpMutation,
+} from '@/features/auth/hooks/useAuthMutations';
+import { env } from '@/config/env';
+import { LegalLinksFooter } from '@/shared/components/legal/LegalLinks';
 import { useGuestGuard } from '@/shared/navigation/guards';
 import { Header } from '@/shared/components/layout/Header';
 import { Screen } from '@/shared/components/layout/Screen';
@@ -20,9 +27,11 @@ import {
   loginOtpSchema,
   patientRegisterSchema,
   registerDoctorSchema,
+  registerSchema,
   type LoginOtpFormData,
   type PatientRegisterFormData,
   type RegisterDoctorFormData,
+  type RegisterFormData,
 } from '@/features/auth/schemas/auth.schemas';
 
 type AccountKind = 'doctor' | 'clinic' | 'center' | 'lab' | 'radiology' | 'patient' | 'nurse';
@@ -88,7 +97,9 @@ export function RegisterScreen() {
     step === 'doctor'
       ? t('register.doctorSubtitle')
       : step === 'patient'
-        ? t('register.subtitle')
+        ? env.whatsappOtpEnabled
+          ? t('register.subtitle')
+          : t('register.patientPasswordSubtitle')
         : t('register.chooseSubtitle');
 
   return (
@@ -104,7 +115,7 @@ export function RegisterScreen() {
         {step === 'choose' ? <AccountTypeList onSelect={handleKind} /> : null}
         {step === 'doctor' ? <DoctorRegisterForm /> : null}
         {step === 'patient' ? (
-          <PatientRegisterForm phase={patientPhase} onPhaseChange={setPatientPhase} />
+          <PatientRegisterForm phase={patientPhase} onPhaseChange={setPatientPhase} whatsappOtp={env.whatsappOtpEnabled} />
         ) : null}
 
         <View className="mt-6 flex-row items-center justify-center gap-1">
@@ -227,21 +238,26 @@ function DoctorRegisterForm() {
 function PatientRegisterForm({
   phase,
   onPhaseChange,
+  whatsappOtp,
 }: {
   phase: 'details' | 'otp';
   onPhaseChange: (phase: 'details' | 'otp') => void;
+  whatsappOtp: boolean;
 }) {
   const { t } = useTranslation('auth');
   const requestOtp = useRequestLoginOtpMutation();
   const verifyOtp = useVerifyLoginOtpMutation();
+  const registerPatient = useRegisterMutation();
   const [pending, setPending] = useState<PatientRegisterFormData | null>(null);
 
-  const detailsForm = useForm<PatientRegisterFormData>({
-    resolver: zodResolver(patientRegisterSchema),
+  const detailsForm = useForm<RegisterFormData>({
+    resolver: zodResolver(registerSchema),
     defaultValues: {
       firstName: '',
       lastName: '',
       phone: '',
+      password: '',
+      confirmPassword: '',
     },
   });
   const otpForm = useForm<LoginOtpFormData>({
@@ -249,7 +265,7 @@ function PatientRegisterForm({
     defaultValues: { otp: '' },
   });
 
-  if (phase === 'otp' && pending) {
+  if (whatsappOtp && phase === 'otp' && pending) {
     return (
       <View className="gap-4">
         <Text variant="body" muted className="text-center">
@@ -305,24 +321,56 @@ function PatientRegisterForm({
         keyboardType="phone-pad"
         autoComplete="tel"
       />
+      {!whatsappOtp ? (
+        <>
+          <FormInput
+            control={detailsForm.control}
+            name="password"
+            label={t('register.password')}
+            placeholder={t('register.passwordPlaceholder')}
+            secureTextEntry
+            autoComplete="new-password"
+          />
+          <FormInput
+            control={detailsForm.control}
+            name="confirmPassword"
+            label={t('register.confirmPassword')}
+            placeholder={t('register.confirmPasswordPlaceholder')}
+            secureTextEntry
+            autoComplete="new-password"
+          />
+        </>
+      ) : null}
 
       <Button
-        title={t('register.sendCode')}
-        onPress={detailsForm.handleSubmit((data) =>
+        title={whatsappOtp ? t('register.sendCode') : t('register.signUp')}
+        onPress={detailsForm.handleSubmit((data) => {
+          if (!whatsappOtp) {
+            registerPatient.mutate({
+              firstName: data.firstName.trim(),
+              lastName: data.lastName.trim(),
+              phone: data.phone.trim(),
+              password: data.password,
+              confirmPassword: data.confirmPassword,
+            });
+            return;
+          }
+          const { firstName, lastName, phone } = data;
           requestOtp.mutate(
-            { phone: data.phone, intent: 'signup' },
+            { phone, intent: 'signup' },
             {
               onSuccess: () => {
-                setPending(data);
+                setPending({ firstName, lastName, phone });
                 onPhaseChange('otp');
               },
             },
-          ),
-        )}
-        loading={requestOtp.isPending}
+          );
+        })}
+        loading={whatsappOtp ? requestOtp.isPending : registerPatient.isPending}
         fullWidth
         size="lg"
       />
+      <LegalLinksFooter />
     </View>
   );
 }
