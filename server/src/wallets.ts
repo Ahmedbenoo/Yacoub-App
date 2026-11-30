@@ -81,13 +81,48 @@ async function creditTopUpBalance(conn: AppDatabase, row: TopUpRow): Promise<voi
   );
 }
 
-export async function walletBalance(ownerKind: 'user' | 'clinic', ownerId: string): Promise<number> {
-  await ensureAccount(ownerKind, ownerId);
-  const result = await db.query<{ balance: string | number }>(
-    `SELECT balance FROM wallet_accounts WHERE owner_kind = $1 AND owner_id = $2`,
-    [ownerKind, ownerId],
+async function approvedTopUpSum(ownerKind: 'user' | 'clinic', ownerId: string): Promise<number> {
+  if (ownerKind === 'user') {
+    const result = await db.query<{ total: string | number }>(
+      `SELECT coalesce(sum(amount), 0) AS total
+       FROM wallet_topup_requests
+       WHERE kind = 'patient' AND user_id = $1 AND status = 'approved'`,
+      [ownerId],
+    );
+    return Number(result.rows[0]?.total ?? 0);
+  }
+  const result = await db.query<{ total: string | number }>(
+    `SELECT coalesce(sum(amount), 0) AS total
+     FROM wallet_topup_requests
+     WHERE kind = 'clinic' AND clinic_id = $1 AND status = 'approved'`,
+    [ownerId],
   );
-  return Number(result.rows[0]?.balance ?? 0);
+  return Number(result.rows[0]?.total ?? 0);
+}
+
+/** مصدر الحقيقة: رصيد المحفظة = مجموع الشحنات الموافق عليها (يصلح انحراف بعد اعتماد فاشل). */
+export async function syncWalletBalanceForOwner(ownerKind: 'user' | 'clinic', ownerId: string): Promise<number> {
+  await ensureAccount(ownerKind, ownerId);
+  const expected = await approvedTopUpSum(ownerKind, ownerId);
+  await db.query(
+    `UPDATE wallet_accounts SET balance = $3, updated_at = now() WHERE owner_kind = $1 AND owner_id = $2`,
+    [ownerKind, ownerId, expected],
+  );
+  await db.query(
+    ownerKind === 'user'
+      ? `UPDATE wallet_topup_requests
+         SET balance_credited_at = coalesce(balance_credited_at, reviewed_at, now()), updated_at = now()
+         WHERE kind = 'patient' AND user_id = $1 AND status = 'approved' AND balance_credited_at IS NULL`
+      : `UPDATE wallet_topup_requests
+         SET balance_credited_at = coalesce(balance_credited_at, reviewed_at, now()), updated_at = now()
+         WHERE kind = 'clinic' AND clinic_id = $1 AND status = 'approved' AND balance_credited_at IS NULL`,
+    [ownerId],
+  );
+  return expected;
+}
+
+export async function walletBalance(ownerKind: 'user' | 'clinic', ownerId: string): Promise<number> {
+  return syncWalletBalanceForOwner(ownerKind, ownerId);
 }
 
 export async function clinicWalletBalance(clinicId: string, userId: string): Promise<number> {
@@ -438,6 +473,9 @@ export async function approveTopUp(opsUserId: string, id: string) {
     );
   });
   const approved = await getTopUpById(id);
+  const ownerKind = approved.kind === 'clinic' ? 'clinic' : 'user';
+  const ownerId = approved.kind === 'clinic' ? String(approved.clinicId) : approved.userId;
+  await syncWalletBalanceForOwner(ownerKind, ownerId);
   await notifyWalletTopUpReviewed(approved, 'approved');
   return approved;
 }

@@ -1,15 +1,29 @@
+import {
+  applyStaleAppointmentExpiry,
+  expireStaleScheduledAppointment,
+} from '@/features/appointments/lib/expire-stale';
 import { env } from '@/config/env';
 import { apiClient } from '@/shared/api/client';
 import { mockAppointmentsService } from '@/shared/api/mock/appointments.mock';
 import { endpoints } from '@/shared/api/endpoints';
 import { getAuthToken, useAuthStore } from '@/shared/stores';
 import type { ApiResponse, PaginatedResponse } from '@/shared/types/models';
+import { AppointmentStatus } from '@/shared/types/enums';
 import type {
   Appointment,
   AppointmentFilters,
   CreateAppointmentPayload,
   RescheduleAppointmentPayload,
 } from '@/shared/types/models/appointment';
+
+function matchesStatusFilter(
+  appointment: Appointment,
+  status?: AppointmentStatus | AppointmentStatus[],
+): boolean {
+  if (!status) return true;
+  const allowed = Array.isArray(status) ? status : [status];
+  return allowed.includes(appointment.status);
+}
 
 function usesRealSession(): boolean {
   const token = getAuthToken();
@@ -19,17 +33,33 @@ function usesRealSession(): boolean {
 export const appointmentsService = {
   list: async (filters: AppointmentFilters = {}): Promise<PaginatedResponse<Appointment>> => {
     if (!usesRealSession()) return mockAppointmentsService.list(filters);
+    const statusFilter = filters.status;
+    const { status: _drop, ...apiParams } = filters;
     const response = await apiClient.get<ApiResponse<PaginatedResponse<Appointment>>>(
       endpoints.appointments.list,
-      { params: filters },
+      { params: statusFilter ? apiParams : filters },
     );
-    return response.data.data;
+    const payload = response.data.data;
+    let data = applyStaleAppointmentExpiry(payload.data ?? []);
+    if (statusFilter) {
+      data = data.filter((item) => matchesStatusFilter(item, statusFilter));
+    }
+    const limit = payload.meta?.limit ?? filters.limit ?? 20;
+    return {
+      ...payload,
+      data,
+      meta: {
+        ...payload.meta,
+        total: data.length,
+        totalPages: Math.max(1, Math.ceil(data.length / limit)),
+      },
+    };
   },
 
   getById: async (id: string): Promise<Appointment> => {
     if (!usesRealSession()) return mockAppointmentsService.getById(id);
     const response = await apiClient.get<ApiResponse<Appointment>>(endpoints.appointments.detail(id));
-    return response.data.data;
+    return expireStaleScheduledAppointment(response.data.data);
   },
 
   cancel: async (id: string): Promise<Appointment> => {

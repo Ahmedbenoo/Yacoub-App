@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { AppointmentList } from '@/features/appointments/components/AppointmentList';
 import { useAppointmentsQuery } from '@/features/appointments/hooks/useAppointmentQueries';
+import { queryKeys } from '@/shared/api/query-keys';
 import { NursingOrderCard } from '@/features/nursing/components/NursingOrderCard';
 import { usePatientNursingRequestsQuery } from '@/features/nursing/hooks/useNursingQueries';
 import { GuestAccountCard } from '@/features/patient/components/GuestAccountCard';
@@ -113,6 +115,7 @@ export function AppointmentsListScreen({
   showStatusFilter = false,
 }: AppointmentsListScreenProps) {
   const { t } = useTranslation('appointments');
+  const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const isDark = useResolvedColorScheme() === 'dark';
   const params = useLocalSearchParams<{ scope?: string | string[]; focus?: string | string[] }>();
@@ -172,6 +175,12 @@ export function AppointmentsListScreen({
   const { data, isLoading, isError, refetch, isRefetching } = useAppointmentsQuery(
     filters,
     Boolean(user) && !showNursing,
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
+    }, [queryClient]),
   );
 
   if (viewerRole === UserRole.PATIENT && !user) {

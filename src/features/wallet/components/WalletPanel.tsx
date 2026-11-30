@@ -370,6 +370,8 @@ export function WalletPanel({ mode }: WalletPanelProps) {
     queryKey: ['wallet', 'user', userId],
     queryFn: () => walletsService.getBalance(userId),
     enabled: mode === 'self' && Boolean(userId),
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const clinicBalanceQuery = useQuery({
@@ -642,7 +644,9 @@ export function WalletPanel({ mode }: WalletPanelProps) {
         </>
       )}
 
-      {userId ? <WalletTransactionsCard scope="patient" userId={userId} /> : null}
+      {userId ? (
+        <WalletTransactionsCard scope="patient" userId={userId} allTransactionsHref="/(patient)/wallet-transactions" />
+      ) : null}
     </View>
   );
 }

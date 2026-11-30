@@ -230,6 +230,21 @@ export async function seedAppointments(): Promise<void> {
   }
 }
 
+/** لم يُؤكَّد قبل انتهاء الميعاد → إلغاء تلقائي (يظهر في «السابقة / ملغية»). */
+export async function expireOverdueAppointments(): Promise<number> {
+  const expired = await db.query<{ id: string }>(
+    `UPDATE appointments
+     SET status = 'cancelled', awaiting = NULL, queue = NULL, updated_at = now()
+     WHERE status = 'scheduled'
+       AND (scheduled_at + (coalesce(duration_minutes, 30) * interval '1 minute')) < now()
+     RETURNING id`,
+  );
+  for (const row of expired.rows) {
+    await voidOpenInvoice(row.id);
+  }
+  return expired.rows.length;
+}
+
 export async function listAppointments(
   userId: string,
   filters: {
@@ -244,6 +259,7 @@ export async function listAppointments(
     limit?: number;
   },
 ): Promise<{ data: PublicAppointment[]; meta: { page: number; limit: number; total: number; totalPages: number } }> {
+  await expireOverdueAppointments();
   const roles = await requireMember(userId, filters.clinicId);
   let doctorId = filters.doctorId?.trim() ?? '';
   let patientId = filters.patientId?.trim() ?? '';

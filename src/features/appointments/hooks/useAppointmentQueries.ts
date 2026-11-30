@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import Toast from 'react-native-toast-message';
 
+import { isActiveAppointmentForBadge } from '@/features/appointments/lib/expire-stale';
 import { appointmentsService } from '@/features/appointments/services/appointments.service';
 import { normalizeApiError } from '@/shared/api/client';
 import { queryKeys } from '@/shared/api/query-keys';
@@ -9,7 +10,11 @@ import { useAuthStore } from '@/shared/stores';
 import { AppointmentStatus } from '@/shared/types/enums';
 import type { AppointmentFilters, CreateAppointmentPayload, RescheduleAppointmentPayload } from '@/shared/types/models/appointment';
 
-export function useAppointmentsQuery(filters: AppointmentFilters = {}, enabled = true) {
+export function useAppointmentsQuery(
+  filters: AppointmentFilters = {},
+  enabled = true,
+  options?: { staleTime?: number; refetchOnMount?: boolean | 'always' },
+) {
   const activeClinicId = useAuthStore((s) => s.activeClinicId);
   const scopedFilters = {
     ...filters,
@@ -22,7 +27,8 @@ export function useAppointmentsQuery(filters: AppointmentFilters = {}, enabled =
     enabled:
       enabled &&
       (Boolean(activeClinicId) || Boolean(scopedFilters.patientId) || Boolean(scopedFilters.doctorId)),
-    staleTime: 1000 * 60 * 2,
+    staleTime: options?.staleTime ?? 1000 * 60 * 2,
+    refetchOnMount: options?.refetchOnMount,
   });
 }
 
@@ -122,26 +128,25 @@ export function usePatientAppointmentsBadgeCount(): number {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const enabled = isAuthenticated && Boolean(user?.id);
 
+  const badgeQueryOptions = { staleTime: 0, refetchOnMount: 'always' as const };
   const todayQuery = useAppointmentsQuery(
     { scope: 'today', patientId: user?.id },
     enabled,
+    badgeQueryOptions,
   );
   const awaitingQuery = useAppointmentsQuery(
-    { status: AppointmentStatus.SCHEDULED, patientId: user?.id },
+    { scope: 'upcoming', status: AppointmentStatus.SCHEDULED, patientId: user?.id },
     enabled,
+    badgeQueryOptions,
   );
 
-  const hidden = new Set([
-    AppointmentStatus.CANCELLED,
-    AppointmentStatus.COMPLETED,
-    AppointmentStatus.NO_SHOW,
-  ]);
   const ids = new Set<string>();
+  const now = Date.now();
   for (const appointment of todayQuery.data?.data ?? []) {
-    if (!hidden.has(appointment.status)) ids.add(appointment.id);
+    if (isActiveAppointmentForBadge(appointment, now)) ids.add(appointment.id);
   }
   for (const appointment of awaitingQuery.data?.data ?? []) {
-    if (!hidden.has(appointment.status)) ids.add(appointment.id);
+    if (isActiveAppointmentForBadge(appointment, now)) ids.add(appointment.id);
   }
   return ids.size;
 }

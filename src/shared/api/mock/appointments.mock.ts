@@ -187,17 +187,20 @@ function filterAppointments(items: Appointment[], filters: AppointmentFilters = 
   let result = items.filter((item) => item.clinicId === clinicScope);
   const now = new Date();
 
+  for (const item of result) {
+    const endMs = new Date(item.scheduledAt).getTime() + (item.durationMinutes ?? 30) * 60_000;
+    if (item.status === AppointmentStatus.SCHEDULED && endMs < now.getTime()) {
+      item.status = AppointmentStatus.CANCELLED;
+      item.awaiting = undefined;
+    }
+  }
+
   if (filters.doctorId) {
     result = result.filter((item) => item.doctorId === filters.doctorId);
   }
 
   if (filters.patientId) {
     result = result.filter((item) => item.patientId === filters.patientId);
-  }
-
-  if (filters.status) {
-    const statuses = Array.isArray(filters.status) ? filters.status : [filters.status];
-    result = result.filter((item) => statuses.includes(item.status));
   }
 
   if (filters.scope === 'today') {
@@ -230,6 +233,11 @@ function filterAppointments(items: Appointment[], filters: AppointmentFilters = 
 
   if (filters.dateTo) {
     result = result.filter((item) => new Date(item.scheduledAt) <= new Date(filters.dateTo!));
+  }
+
+  if (filters.status) {
+    const statuses = Array.isArray(filters.status) ? filters.status : [filters.status];
+    result = result.filter((item) => statuses.includes(item.status));
   }
 
   result.sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
