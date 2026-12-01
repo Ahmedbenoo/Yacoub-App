@@ -862,7 +862,6 @@ export async function registerPatient(input: {
     throw httpError(400, 'VALIDATION_ERROR', 'Phone number is invalid');
   }
   const clinicId = await clinicForNewPatient(input.clinicId);
-  if (!clinicId) throw httpError(400, 'VALIDATION_ERROR', 'اختار العيادة الأول عشان الحساب يتربط بيها');
 
   const passwordHash = await bcrypt.hash(input.password, 10);
   const id = `user-${randomUUID()}`;
@@ -881,7 +880,9 @@ export async function registerPatient(input: {
     throw error;
   }
 
-  await attachPatientToClinic({ userId: id, clinicId, firstName, lastName, email, phone });
+  if (clinicId) {
+    await attachPatientToClinic({ userId: id, clinicId, firstName, lastName, email, phone });
+  }
 
   const created = await db.query<UserRow>('SELECT * FROM users WHERE id = $1', [id]);
   return issueSession(created.rows[0]);

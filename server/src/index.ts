@@ -163,6 +163,7 @@ const registerBody = z.object({
   lastName: z.string().min(2),
   phone: z.string().min(8),
   password: z.string().min(8),
+  clinicId: z.string().min(1).optional(),
 });
 
 const phoneAuthBody = z.object({

@@ -15,6 +15,7 @@ export const registerSchema = z
     phone: z.string().refine(isValidPhone, 'invalidPhone'),
     password: z.string().min(8, 'passwordMin'),
     confirmPassword: z.string(),
+    clinicId: z.string().min(1).optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'passwordMismatch',
