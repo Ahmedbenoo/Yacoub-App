@@ -263,6 +263,11 @@ export async function connectClinicWhatsApp(clinicId: string): Promise<void> {
           '--disable-blink-features=AutomationControlled',
           '--disable-dev-shm-usage',
           '--disable-gpu',
+          '--disable-extensions',
+          '--disable-background-networking',
+          '--no-zygote',
+          '--single-process',
+          '--renderer-process-limit=1',
           '--disable-features=UserAgentClientHint',
         ],
       },
@@ -297,9 +302,21 @@ export async function connectClinicWhatsApp(clinicId: string): Promise<void> {
     });
     attachInbound(clinicId, client);
     session.client = client;
+    const giveUp = setTimeout(() => {
+      if (session.state !== 'starting') return;
+      session.state = 'disconnected';
+      session.starting = false;
+      session.error = 'فتح واتساب خد وقت أطول من اللازم واتوقف. استنى دقيقة واضغط ربط تاني.';
+      void client.destroy().catch(() => undefined);
+      session.client = null;
+    }, 25000);
+    const stopWaiting = () => clearTimeout(giveUp);
+    client.on('qr', stopWaiting);
+    client.on('ready', stopWaiting);
     void client
       .initialize()
       .catch((error: unknown) => {
+        stopWaiting();
         session.state = 'disconnected';
         session.error = error instanceof Error ? error.message : 'failed to start';
         console.error(`WhatsApp clinic ${clinicId}: failed to start`, session.error);

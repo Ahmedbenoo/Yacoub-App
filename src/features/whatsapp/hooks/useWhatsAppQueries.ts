@@ -18,7 +18,7 @@ export function useClinicWhatsAppQuery(clinicId: string | null | undefined) {
     enabled: Boolean(clinicId),
     refetchInterval: (query) => {
       const state = query.state.data?.state;
-      return state === 'starting' || state === 'qr' ? 2000 : 15000;
+      return state === 'starting' || state === 'qr' ? 4000 : 15000;
     },
   });
 }

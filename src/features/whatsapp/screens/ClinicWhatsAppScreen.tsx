@@ -16,6 +16,14 @@ import { Card } from '@/shared/components/ui/Card';
 import { Text } from '@/shared/components/ui/Text';
 import { useAuthStore } from '@/shared/stores';
 
+function linkFailure(error: unknown): string {
+  const message = normalizeApiError(error).message;
+  if (message === 'Network Error' || message.toLowerCase().includes('timeout') || message.toLowerCase().includes('network')) {
+    return 'السيرفر فصل وهو بيفتح واتساب. استنى دقيقة وبعدين اضغط ربط تاني.';
+  }
+  return message;
+}
+
 function WhatsAppQr({ value }: { value: string }) {
   const qr = QRCode.create(value, { errorCorrectionLevel: 'M' });
   const size = qr.modules.size;
@@ -50,8 +58,8 @@ export function ClinicWhatsAppScreen() {
   const status = useClinicWhatsAppQuery(clinicId);
   const connect = useConnectClinicWhatsAppMutation(clinicId);
   const disconnect = useDisconnectClinicWhatsAppMutation(clinicId);
-  const data = status.data;
-  const linking = data?.state === 'starting' || data?.state === 'qr' || connect.isPending;
+  const data = status.isSuccess ? status.data : undefined;
+  const linking = connect.isPending || data?.state === 'starting';
 
   const summary = !data
     ? t('whatsapp.idle')
@@ -68,9 +76,7 @@ export function ClinicWhatsAppScreen() {
         {!clinicId ? <Text variant="body">{t('whatsapp.noClinic')}</Text> : null}
         <Card className="gap-3">
           <Text variant="body">{t('whatsapp.subtitle')}</Text>
-          <Text variant="bodySm">
-            {status.isError ? normalizeApiError(status.error).message : summary}
-          </Text>
+          <Text variant="bodySm">{status.isError ? linkFailure(status.error) : summary}</Text>
           {data?.error ? <Text variant="caption">{data.error}</Text> : null}
           {data?.qr ? (
             <View className="items-center gap-2">
@@ -86,7 +92,7 @@ export function ClinicWhatsAppScreen() {
               loading={disconnect.isPending}
               onPress={() =>
                 disconnect.mutate(undefined, {
-                  onError: (error) => Toast.show({ type: 'error', text1: normalizeApiError(error).message }),
+                  onError: (error) => Toast.show({ type: 'error', text1: linkFailure(error) }),
                 })
               }
             />
@@ -97,7 +103,7 @@ export function ClinicWhatsAppScreen() {
               loading={linking}
               onPress={() =>
                 connect.mutate(undefined, {
-                  onError: (error) => Toast.show({ type: 'error', text1: normalizeApiError(error).message }),
+                  onError: (error) => Toast.show({ type: 'error', text1: linkFailure(error) }),
                 })
               }
             />
