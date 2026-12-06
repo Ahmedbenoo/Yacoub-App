@@ -27,6 +27,7 @@ export default function AdminLayout() {
       <Stack.Screen name="plans" />
       <Stack.Screen name="schedules" />
       <Stack.Screen name="clinic-page" />
+      <Stack.Screen name="whatsapp" />
       <Stack.Screen name="notification-settings" />
       <Stack.Screen name="roles" />
       <Stack.Screen name="wallet" />

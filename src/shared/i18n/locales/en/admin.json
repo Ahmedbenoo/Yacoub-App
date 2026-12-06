@@ -187,6 +187,20 @@
     "deleted": "Clinic deleted",
     "deleteFailed": "Could not delete the clinic"
   },
+  "whatsapp": {
+    "title": "Clinic WhatsApp",
+    "subtitle": "Link the clinic number. Appointment and prescription messages go out from it to the patient.",
+    "connect": "Link WhatsApp",
+    "connecting": "Opening WhatsApp…",
+    "disconnect": "Disconnect number",
+    "scan": "On the clinic phone: WhatsApp, Linked devices, Link a device, then scan this code.",
+    "connected": "Connected as {{phone}}",
+    "disconnected": "{{phone}} is saved, but the session is offline.",
+    "idle": "No number linked yet. Link once, then messages go to each patient's phone.",
+    "replies": "Patient replies",
+    "emptyReplies": "No replies yet.",
+    "noClinic": "Choose a clinic first."
+  },
   "branches": {
     "main": "Main Clinic",
     "north": "North Branch",

@@ -247,6 +247,20 @@ ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS to_phone text;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS owner_user_id text;
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS place_kind text NOT NULL DEFAULT 'clinic';
 ALTER TABLE clinics ADD COLUMN IF NOT EXISTS whatsapp_phone_number_id text;
+ALTER TABLE clinics ADD COLUMN IF NOT EXISTS whatsapp_phone text;
+
+CREATE TABLE IF NOT EXISTS whatsapp_inbox (
+  id text PRIMARY KEY,
+  clinic_id text NOT NULL,
+  patient_id text,
+  appointment_id text,
+  direction text NOT NULL,
+  phone text NOT NULL,
+  body text NOT NULL,
+  kind text NOT NULL,
+  external_id text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 ALTER TABLE doctors ADD COLUMN IF NOT EXISTS offers_home_visits boolean NOT NULL DEFAULT false;
 ALTER TABLE doctors ADD COLUMN IF NOT EXISTS gender text;
 

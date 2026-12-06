@@ -17,6 +17,7 @@ export interface Prescription {
   patientId: string;
   doctorId: string;
   doctorName?: string;
+  doctorPhone?: string;
   /** Frozen when the prescription is issued, so each clinic keeps its own sheet. */
   number?: string;
   clinicId?: string;

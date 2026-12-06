@@ -61,7 +61,7 @@
     "items": {
       "newAppointment": {
         "title": "New appointment booked",
-        "body": "{{patientName}} booked an appointment for today at {{time}}"
+        "body": "{{patientName}} booked an appointment for {{time}}"
       },
       "reminder": {
         "title": "Appointment reminder",
@@ -106,6 +106,10 @@
       "patientDocumentUploaded": {
         "title": "Photo from {{patientName}}",
         "body": "{{patientName}} uploaded a lab or scan for you to review and reply"
+      },
+      "whatsappReply": {
+        "title": "WhatsApp reply",
+        "body": "{{patientName}}: {{body}}"
       },
       "doctorDocumentReply": {
         "title": "Reply from Dr. {{doctorName}}",
@@ -196,12 +200,14 @@
     "hint": "Booking request, confirmation, reminder, cancellation, and a new time. Check-in sends nothing.",
     "sent": "Sent",
     "scheduled": "Scheduled",
+    "failed": "Not sent — link the clinic WhatsApp",
     "kinds": {
       "request": "Booking request",
       "confirmation": "Appointment confirmation",
       "reminder": "Reminder",
       "cancellation": "Cancellation",
-      "reschedule": "New time"
+      "reschedule": "New time",
+      "reply": "Patient reply"
     }
   },
   "queue": {

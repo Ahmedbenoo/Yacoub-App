@@ -17,6 +17,7 @@ import { useAuthStore } from '@/shared/stores';
 const SETTINGS: { title: string; subtitle: string; href: string; icon: AppIconName }[] = [
   { title: 'إدارة الجداول', subtitle: 'مواعيد الدكاترة', href: '/(admin)/schedules', icon: 'calendar' },
   { title: 'صفحة العيادة', subtitle: 'المواعيد والسعر والخريطة', href: '/(admin)/clinic-page', icon: 'clinic' },
+  { title: 'واتساب العيادة', subtitle: 'ربط الرقم اللي الرسايل بتتبعت منه', href: '/(admin)/whatsapp', icon: 'phone' },
   { title: 'الإشعارات', subtitle: 'التنبيهات وفئات الإشعارات', href: '/(admin)/notification-settings', icon: 'bell' },
   { title: 'التقارير', subtitle: 'تقارير الفرع والحجوزات', href: '/(admin)/reports', icon: 'records' },
   { title: 'الاشتراك', subtitle: 'الباقة الحالية والأسعار', href: '/(admin)/plans', icon: 'star' },

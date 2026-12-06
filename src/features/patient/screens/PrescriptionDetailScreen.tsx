@@ -74,7 +74,11 @@ export function PrescriptionDetailScreen() {
           variant="outline"
           fullWidth
           onPress={() => {
-            void openPrescriptionWhatsApp(prescription, locale === Locale.AR);
+            if (!prescription.doctorPhone) {
+              Toast.show({ type: 'info', text1: t('prescription.doctorPhoneMissing') });
+              return;
+            }
+            void openPrescriptionWhatsApp(prescription.doctorPhone, prescription, locale === Locale.AR);
           }}
         />
       </View>

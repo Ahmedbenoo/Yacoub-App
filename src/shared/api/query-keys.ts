@@ -72,6 +72,7 @@ export const queryKeys = {
   whatsapp: {
     all: ['whatsapp'] as const,
     forAppointment: (appointmentId: string) => [...queryKeys.whatsapp.all, 'appointment', appointmentId] as const,
+    clinic: (clinicId: string) => [...queryKeys.whatsapp.all, 'clinic', clinicId] as const,
   },
   queue: {
     all: ['queue'] as const,

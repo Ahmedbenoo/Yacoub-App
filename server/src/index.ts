@@ -23,12 +23,21 @@ import {
   queueAppointments,
   rescheduleAppointment,
 } from './appointments.js';
-import { listAppointmentWhatsApp } from './whatsapp.js';
+import {
+  clinicWhatsAppStatus,
+  connectClinicWhatsAppLink,
+  disconnectClinicWhatsAppLink,
+  listAppointmentWhatsApp,
+  resumeLinkedClinicSessions,
+  sendPrescriptionWhatsApp,
+  startClinicWhatsAppDispatch,
+} from './whatsapp.js';
 import { dayClose, getInvoiceForAppointment, issueInvoice, listTodayInvoices, payInvoice } from './invoices.js';
 import { getAvailability, getDoctor, listDoctors, updateAvailability } from './doctors.js';
 import { uploadsRoot } from './files.js';
 import {
   createPatient,
+  firstPatientClinicId,
   firstStaffClinicId,
   getMyPatient,
   getPatient,
@@ -632,6 +641,7 @@ const loginOtpVerifyBody = loginOtpRequestBody.extend({
   firstName: z.string().optional(),
   lastName: z.string().optional(),
   clinicId: z.string().min(1).optional(),
+  password: z.string().min(8).optional(),
 });
 
 app.post('/api/v1/auth/login-otp', async (req, res) => {
@@ -847,6 +857,36 @@ app.post('/api/v1/clinics', async (req, res) => {
     res.status(201).json({ success: true, data: await addOwnerClinic(user.id, parsed.data, requestBase(req)) });
   } catch (error) {
     sendError(res, error, 'Could not add the branch');
+  }
+});
+
+app.get('/api/v1/clinics/whatsapp', async (req, res) => {
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    res.json({ success: true, data: await clinicWhatsAppStatus(user.id, clinicFromRequest(req)) });
+  } catch (error) {
+    sendError(res, error, 'Could not load WhatsApp');
+  }
+});
+
+app.post('/api/v1/clinics/whatsapp/connect', async (req, res) => {
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    res.json({ success: true, data: await connectClinicWhatsAppLink(user.id, clinicFromRequest(req)) });
+  } catch (error) {
+    sendError(res, error, 'Could not link WhatsApp');
+  }
+});
+
+app.post('/api/v1/clinics/whatsapp/disconnect', async (req, res) => {
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    res.json({ success: true, data: await disconnectClinicWhatsAppLink(user.id, clinicFromRequest(req)) });
+  } catch (error) {
+    sendError(res, error, 'Could not disconnect WhatsApp');
   }
 });
 
@@ -1217,14 +1257,17 @@ app.get('/api/v1/appointments', async (req, res) => {
     res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Invalid appointment search' });
     return;
   }
-  const clinicId = clinicFromRequest(req, parsed.data.clinicId);
-  if (!clinicId) {
-    res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Clinic is required' });
-    return;
-  }
   try {
     const user = await requireUser(req, res);
     if (!user) return;
+    const clinicId =
+      clinicFromRequest(req, parsed.data.clinicId) ||
+      (await firstPatientClinicId(user.id)) ||
+      (await firstStaffClinicId(user.id));
+    if (!clinicId) {
+      res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Clinic is required' });
+      return;
+    }
     const result = await listAppointments(user.id, {
       clinicId,
       status: parsed.data.status,
@@ -1449,6 +1492,16 @@ app.patch('/api/v1/prescriptions/:id', async (req, res) => {
     res.json({ success: true, data: await updatePrescription(user.id, req.params.id, parsed.data, requestBase(req)) });
   } catch (error) {
     sendError(res, error, 'Could not update the prescription');
+  }
+});
+
+app.post('/api/v1/prescriptions/:id/whatsapp', async (req, res) => {
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    res.json({ success: true, data: await sendPrescriptionWhatsApp(user.id, req.params.id, requestBase(req)) });
+  } catch (error) {
+    sendError(res, error, 'Could not send the prescription');
   }
 });
 
@@ -2524,6 +2577,8 @@ if (reconciledWallets > 0) {
 }
 await ensurePlatformAdmin();
 await startWhatsAppProvider();
+startClinicWhatsAppDispatch();
+void resumeLinkedClinicSessions();
 
 app.listen(port, () => {
   console.log(`Munjiz Tibi API listening on http://localhost:${port}/api/v1`);

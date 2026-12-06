@@ -8,7 +8,8 @@ import {
   labelsFromT,
   printIssuedPrescription,
 } from '@/features/clinical/prescriptions/lib/prescription-document';
-import { sendPrescriptionOnWhatsApp } from '@/features/clinical/prescriptions/lib/share-prescription';
+import { useSendPrescriptionWhatsAppMutation } from '@/features/whatsapp/hooks/useWhatsAppQueries';
+import { normalizeApiError } from '@/shared/api/client';
 import { usePatientDetailQuery } from '@/features/patients/hooks/usePatientQueries';
 import { Header } from '@/shared/components/layout/Header';
 import { Screen } from '@/shared/components/layout/Screen';
@@ -31,6 +32,7 @@ export function StaffPrescriptionDetailScreen() {
     roles.includes(UserRole.ADMIN);
   const { data: prescription, isLoading, isError, refetch } = useStaffPrescriptionQuery(id ?? '');
   const { data: patient } = usePatientDetailQuery(prescription?.patientId ?? '');
+  const sendWhatsApp = useSendPrescriptionWhatsAppMutation();
   const canSendWhatsApp =
     prescription?.status === PrescriptionStatus.ISSUED && Boolean(patient?.phone);
 
@@ -62,8 +64,12 @@ export function StaffPrescriptionDetailScreen() {
           <Button
             title={t('prescription.whatsapp')}
             fullWidth
+            loading={sendWhatsApp.isPending}
             onPress={() => {
-              void sendPrescriptionOnWhatsApp(patient.phone!, prescription, locale === Locale.AR);
+              sendWhatsApp.mutate(prescription.id, {
+                onSuccess: () => Toast.show({ type: 'success', text1: t('prescription.whatsappSent') }),
+                onError: (error) => Toast.show({ type: 'error', text1: normalizeApiError(error).message }),
+              });
             }}
           />
         ) : null}

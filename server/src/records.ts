@@ -796,6 +796,7 @@ type PrescriptionRow = {
   updated_at: string | Date;
   patient_user_id: string | null;
   clinic_id_visit: string;
+  doctor_phone: string | null;
 };
 
 function toPrescription(row: PrescriptionRow, base: string) {
@@ -805,6 +806,7 @@ function toPrescription(row: PrescriptionRow, base: string) {
     patientId: row.patient_id,
     doctorId: row.doctor_id,
     doctorName: row.doctor_name ?? undefined,
+    doctorPhone: row.doctor_phone ?? undefined,
     number: row.number ?? undefined,
     clinicId: row.clinic_id ?? undefined,
     clinicName: row.clinic_name ?? undefined,
@@ -823,10 +825,11 @@ function toPrescription(row: PrescriptionRow, base: string) {
 }
 
 const PRESCRIPTION_SELECT = `
-  SELECT rx.*, p.user_id AS patient_user_id, v.clinic_id AS clinic_id_visit
+  SELECT rx.*, p.user_id AS patient_user_id, v.clinic_id AS clinic_id_visit, d.phone AS doctor_phone
   FROM prescriptions rx
   JOIN visits v ON v.id = rx.visit_id
   JOIN patients p ON p.id = rx.patient_id
+  JOIN doctors d ON d.id = rx.doctor_id
 `;
 
 async function visiblePrescription(userId: string, id: string, base: string) {

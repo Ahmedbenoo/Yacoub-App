@@ -61,7 +61,7 @@
     "items": {
       "newAppointment": {
         "title": "موعد جديد",
-        "body": "{{patientName}} حجز موعداً اليوم الساعة {{time}}"
+        "body": "{{patientName}} حجز موعداً {{time}}"
       },
       "reminder": {
         "title": "تذكير بالموعد",
@@ -106,6 +106,10 @@
       "patientDocumentUploaded": {
         "title": "صورة من {{patientName}}",
         "body": "{{patientName}} رفع تحليل أو أشعة عشان تشوفها وترد"
+      },
+      "whatsappReply": {
+        "title": "رد على واتساب",
+        "body": "{{patientName}}: {{body}}"
       },
       "doctorDocumentReply": {
         "title": "رد د. {{doctorName}}",
@@ -196,12 +200,14 @@
     "hint": "طلب الحجز، التأكيد، التذكير، الإلغاء، وتغيير الميعاد. تسجيل الحضور من غير رسالة.",
     "sent": "اتبعتت",
     "scheduled": "متجدولة",
+    "failed": "ماتبعتتش — اربط واتساب العيادة",
     "kinds": {
       "request": "طلب الحجز",
       "confirmation": "تأكيد الموعد",
       "reminder": "تذكير قبل الموعد",
       "cancellation": "إلغاء الموعد",
-      "reschedule": "تغيير الموعد"
+      "reschedule": "تغيير الموعد",
+      "reply": "رد المريض"
     }
   },
   "queue": {

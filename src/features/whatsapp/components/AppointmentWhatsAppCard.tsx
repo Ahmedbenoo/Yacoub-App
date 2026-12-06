@@ -23,7 +23,11 @@ export function AppointmentWhatsAppCard({ appointmentId }: { appointmentId: stri
           <Text variant="label">{t(`whatsapp.kinds.${message.kind}`)}</Text>
           <Text variant="bodySm">{message.body}</Text>
           <Text variant="caption" muted>
-            {message.status === 'sent' ? t('whatsapp.sent') : t('whatsapp.scheduled')}
+            {message.status === 'sent'
+              ? t('whatsapp.sent')
+              : message.status === 'failed'
+                ? t('whatsapp.failed')
+                : t('whatsapp.scheduled')}
           </Text>
         </View>
       ))}

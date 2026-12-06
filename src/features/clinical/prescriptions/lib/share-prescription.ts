@@ -51,15 +51,9 @@ export async function sharePrescription(
   return 'shared';
 }
 
-const WHATSAPP_TO = '201068592701';
-
-export async function openPrescriptionWhatsApp(prescription: Prescription, arabic: boolean) {
+export async function openPrescriptionWhatsApp(phone: string, prescription: Prescription, arabic: boolean) {
+  const digits = phone.replace(/\D/g, '');
+  const destination = digits.startsWith('0') ? `20${digits.slice(1)}` : digits;
   const message = prescriptionWhatsAppMessage(prescription, arabic);
-  await Linking.openURL(`https://wa.me/${WHATSAPP_TO}?text=${encodeURIComponent(message)}`);
-}
-
-export async function sendPrescriptionOnWhatsApp(_phone: string, prescription: Prescription, arabic: boolean) {
-  const message = prescriptionWhatsAppMessage(prescription, arabic);
-  const url = `https://wa.me/${WHATSAPP_TO}?text=${encodeURIComponent(message)}`;
-  await Linking.openURL(url);
+  await Linking.openURL(`https://wa.me/${destination}?text=${encodeURIComponent(message)}`);
 }

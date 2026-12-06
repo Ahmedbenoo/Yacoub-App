@@ -38,6 +38,10 @@ export const endpoints = {
   },
   whatsapp: {
     forAppointment: (id: string) => `/appointments/${id}/whatsapp`,
+    clinic: '/clinics/whatsapp',
+    connect: '/clinics/whatsapp/connect',
+    disconnect: '/clinics/whatsapp/disconnect',
+    prescription: (id: string) => `/prescriptions/${id}/whatsapp`,
   },
   patients: {
     list: '/patients',
