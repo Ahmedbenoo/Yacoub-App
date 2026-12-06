@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx src/index.ts",
-    "start": "tsx src/index.ts"
+    "start": "tsx src/index.ts",
+    "postinstall": "node scripts/install-chrome.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.14",

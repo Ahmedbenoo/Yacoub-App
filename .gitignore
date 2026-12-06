@@ -37,6 +37,7 @@ yarn-error.*
 # WhatsApp Web session (never commit)
 server/.wwebjs_auth/
 server/.wwebjs_cache/
+server/.puppeteer/
 
 # local export and inspect scratch
 .expo-tmp-export/

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +39,22 @@ type Session = {
 };
 
 const sessions = new Map<string, Session>();
+
+function bundledChrome(): string | undefined {
+  const root = path.resolve(here, '..', '..', '.puppeteer');
+  if (!existsSync(root)) return undefined;
+  const stack = [root];
+  while (stack.length) {
+    const dir = stack.pop();
+    if (!dir) continue;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) stack.push(full);
+      else if (entry.name === 'chrome' || entry.name === 'chrome.exe') return full;
+    }
+  }
+  return undefined;
+}
 
 function chromePath(): string | undefined {
   const fromEnv = (process.env.WHATSAPP_WEB_CHROME_PATH || '').trim();
@@ -226,7 +242,7 @@ export async function connectClinicWhatsApp(clinicId: string): Promise<void> {
       LocalAuth: new (options: { dataPath: string; clientId: string }) => unknown;
     };
     const onServer = process.env.RENDER === 'true';
-    const executablePath = chromePath();
+    const executablePath = chromePath() ?? bundledChrome();
     const version = chromeVersion(executablePath);
     const client = new wweb.Client({
       authStrategy: new wweb.LocalAuth({ dataPath: sessionDir, clientId: clinicId }),
@@ -240,7 +256,7 @@ export async function connectClinicWhatsApp(clinicId: string): Promise<void> {
       puppeteer: {
         headless: onServer,
         defaultViewport: null,
-        executablePath,
+        ...(executablePath ? { executablePath } : {}),
         args: [
           '--no-sandbox',
           '--disable-setuid-sandbox',
