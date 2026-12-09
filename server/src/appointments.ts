@@ -230,7 +230,7 @@ export async function seedAppointments(): Promise<void> {
   }
 }
 
-/** لم يُؤكَّد قبل انتهاء الميعاد → إلغاء تلقائي (يظهر في «السابقة / ملغية»). */
+/** لم يُؤكَّد قبل انتهاء الميعاد → إلغاء. مؤكَّد وماضي بدون حضور → لم يحضر. */
 export async function expireOverdueAppointments(): Promise<number> {
   const expired = await db.query<{ id: string }>(
     `UPDATE appointments
@@ -242,7 +242,16 @@ export async function expireOverdueAppointments(): Promise<number> {
   for (const row of expired.rows) {
     await voidOpenInvoice(row.id);
   }
-  return expired.rows.length;
+  const noShow = await db.query<{ id: string }>(
+    `UPDATE appointments
+     SET status = 'no_show', updated_at = now()
+     WHERE status = 'confirmed'
+       AND queue IS NULL
+       AND arrived_at IS NULL
+       AND (scheduled_at + (coalesce(duration_minutes, 30) * interval '1 minute')) < now()
+     RETURNING id`,
+  );
+  return expired.rows.length + noShow.rows.length;
 }
 
 export async function listAppointments(
@@ -321,6 +330,7 @@ export async function listAppointments(
 }
 
 export async function getAppointment(userId: string, id: string): Promise<PublicAppointment> {
+  await expireOverdueAppointments();
   return toPublic(await requireVisible(userId, id));
 }
 

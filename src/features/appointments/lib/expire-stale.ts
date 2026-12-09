@@ -6,15 +6,33 @@ function appointmentEndMs(appointment: Appointment, nowMs = Date.now()): number 
   return new Date(appointment.scheduledAt).getTime() + durationMs;
 }
 
+function isPastAppointmentEnd(appointment: Appointment, nowMs = Date.now()): boolean {
+  return appointmentEndMs(appointment, nowMs) < nowMs;
+}
+
 /** موعد لم يُؤكَّد وانتهى وقته → يُعرَض ملغى (يتزامن مع السيرفر بعد التحديث). */
 export function expireStaleScheduledAppointment(appointment: Appointment, nowMs = Date.now()): Appointment {
   if (appointment.status !== AppointmentStatus.SCHEDULED) return appointment;
-  if (appointmentEndMs(appointment, nowMs) >= nowMs) return appointment;
+  if (!isPastAppointmentEnd(appointment, nowMs)) return appointment;
   return {
     ...appointment,
     status: AppointmentStatus.CANCELLED,
     awaiting: undefined,
   };
+}
+
+/** مؤكَّد وانتهى الميعاد بدون تسجيل حضور → يُعرَض «لم يحضر». */
+export function expireStaleConfirmedAppointment(appointment: Appointment, nowMs = Date.now()): Appointment {
+  if (appointment.status !== AppointmentStatus.CONFIRMED) return appointment;
+  if (!isPastAppointmentEnd(appointment, nowMs)) return appointment;
+  if (appointment.queue || appointment.arrivedAt) return appointment;
+  return { ...appointment, status: AppointmentStatus.NO_SHOW };
+}
+
+export function expireStaleAppointment(appointment: Appointment, nowMs = Date.now()): Appointment {
+  let current = expireStaleScheduledAppointment(appointment, nowMs);
+  current = expireStaleConfirmedAppointment(current, nowMs);
+  return current;
 }
 
 export function isActiveAppointmentForBadge(appointment: Appointment, nowMs = Date.now()): boolean {
@@ -29,5 +47,5 @@ export function isActiveAppointmentForBadge(appointment: Appointment, nowMs = Da
 }
 
 export function applyStaleAppointmentExpiry(appointments: Appointment[]): Appointment[] {
-  return appointments.map((item) => expireStaleScheduledAppointment(item));
+  return appointments.map((item) => expireStaleAppointment(item));
 }

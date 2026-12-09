@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 
@@ -8,6 +9,23 @@ import { captureException } from '@/shared/lib/monitoring';
 import { getAuthToken } from '@/shared/stores';
 import { useNotificationPreferencesStore } from '@/shared/stores/notification-preferences-store';
 import { NotificationType } from '@/shared/types/enums';
+
+function easProjectId(): string | undefined {
+  const fromEas =
+    Constants.easConfig?.projectId ??
+    (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId;
+  return typeof fromEas === 'string' && fromEas.trim() ? fromEas.trim() : undefined;
+}
+
+async function ensureAndroidChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync('default', {
+    name: 'منجز طبي',
+    importance: Notifications.AndroidImportance.HIGH,
+    vibrationPattern: [0, 250, 250, 250],
+    lightColor: '#00A4A6',
+  });
+}
 
 try {
   Notifications.setNotificationHandler({
@@ -65,13 +83,7 @@ export async function requestPushPermissions(): Promise<PushPermissionStatus> {
     return 'denied';
   }
 
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'منجز طبي',
-      importance: Notifications.AndroidImportance.DEFAULT,
-    });
-  }
-
+  await ensureAndroidChannel();
   return 'granted';
 }
 
@@ -84,7 +96,8 @@ export async function getExpoPushToken(): Promise<string | null> {
     const status = await requestPushPermissions();
     if (status !== 'granted') return null;
 
-    const token = await Notifications.getExpoPushTokenAsync();
+    const projectId = easProjectId();
+    const token = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
     return token.data;
   } catch (error) {
     captureException(error, { scope: 'push-token' });

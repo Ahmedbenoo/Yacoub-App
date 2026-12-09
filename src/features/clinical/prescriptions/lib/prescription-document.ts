@@ -215,30 +215,59 @@ type PrintFrame = {
 };
 
 export async function printPrescriptionDocument(html: string) {
-  const root = globalThis as {
-    document?: {
-      body: { appendChild: (node: PrintFrame) => void };
-      createElement: (tag: string) => PrintFrame;
+  if (Platform.OS === 'web') {
+    const root = globalThis as {
+      document?: {
+        body: { appendChild: (node: PrintFrame) => void };
+        createElement: (tag: string) => PrintFrame;
+      };
     };
-  };
-  if (Platform.OS !== 'web' || !root.document) {
-    return false;
+    if (!root.document) return false;
+
+    const frame = root.document.createElement('iframe');
+    frame.setAttribute('style', 'position:fixed;right:0;bottom:0;width:0;height:0;border:0');
+    root.document.body.appendChild(frame);
+    const doc = frame.contentDocument;
+    const win = frame.contentWindow;
+    if (!doc || !win) {
+      frame.remove();
+      return false;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    win.focus();
+    win.print();
+    setTimeout(() => frame.remove(), 1500);
+    return true;
   }
 
-  const frame = root.document.createElement('iframe');
-  frame.setAttribute('style', 'position:fixed;right:0;bottom:0;width:0;height:0;border:0');
-  root.document.body.appendChild(frame);
-  const doc = frame.contentDocument;
-  const win = frame.contentWindow;
-  if (!doc || !win) {
-    frame.remove();
+  try {
+    const Print = await import('expo-print');
+    // Android print sheet is more reliable from a PDF URI than raw HTML.
+    if (Platform.OS === 'android') {
+      const file = await Print.printToFileAsync({ html });
+      await Print.printAsync({ uri: file.uri });
+      return true;
+    }
+    await Print.printAsync({ html });
+    return true;
+  } catch {
+    try {
+      const Print = await import('expo-print');
+      const Sharing = await import('expo-sharing');
+      const file = await Print.printToFileAsync({ html });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(file.uri, {
+          mimeType: 'application/pdf',
+          UTI: 'com.adobe.pdf',
+          dialogTitle: 'Prescription',
+        });
+        return true;
+      }
+    } catch {
+      return false;
+    }
     return false;
   }
-  doc.open();
-  doc.write(html);
-  doc.close();
-  win.focus();
-  win.print();
-  setTimeout(() => frame.remove(), 1500);
-  return true;
 }

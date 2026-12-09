@@ -16,9 +16,10 @@ export function useAppointmentsQuery(
   options?: { staleTime?: number; refetchOnMount?: boolean | 'always' },
 ) {
   const activeClinicId = useAuthStore((s) => s.activeClinicId);
+  const userClinicId = useAuthStore((s) => s.user?.clinicId);
   const scopedFilters = {
     ...filters,
-    clinicId: filters.clinicId ?? activeClinicId ?? undefined,
+    clinicId: filters.clinicId ?? activeClinicId ?? userClinicId ?? undefined,
   };
 
   return useQuery({
@@ -26,7 +27,9 @@ export function useAppointmentsQuery(
     queryFn: () => appointmentsService.list(scopedFilters),
     enabled:
       enabled &&
-      (Boolean(activeClinicId) || Boolean(scopedFilters.patientId) || Boolean(scopedFilters.doctorId)),
+      (Boolean(scopedFilters.clinicId) ||
+        Boolean(scopedFilters.patientId) ||
+        Boolean(scopedFilters.doctorId)),
     staleTime: options?.staleTime ?? 1000 * 60 * 2,
     refetchOnMount: options?.refetchOnMount,
   });
@@ -157,7 +160,10 @@ export function useBookAppointmentMutation() {
 
   return useMutation({
     mutationFn: (payload: CreateAppointmentPayload) => appointmentsService.create(payload),
-    onSuccess: (_appointment, payload) => {
+    onSuccess: (appointment, payload) => {
+      if (appointment.clinicId) {
+        void useAuthStore.getState().setActiveClinic(appointment.clinicId);
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.doctors.all });

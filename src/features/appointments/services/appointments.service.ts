@@ -1,6 +1,6 @@
 import {
   applyStaleAppointmentExpiry,
-  expireStaleScheduledAppointment,
+  expireStaleAppointment,
 } from '@/features/appointments/lib/expire-stale';
 import { env } from '@/config/env';
 import { apiClient } from '@/shared/api/client';
@@ -59,7 +59,7 @@ export const appointmentsService = {
   getById: async (id: string): Promise<Appointment> => {
     if (!usesRealSession()) return mockAppointmentsService.getById(id);
     const response = await apiClient.get<ApiResponse<Appointment>>(endpoints.appointments.detail(id));
-    return expireStaleScheduledAppointment(response.data.data);
+    return expireStaleAppointment(response.data.data);
   },
 
   cancel: async (id: string): Promise<Appointment> => {

@@ -47,7 +47,7 @@
     "pushDisabled": "Disabled",
     "pushUnsupported": "Not available on this device",
     "enablePush": "Enable",
-    "enablePushHint": "Tap to allow appointment alerts",
+    "enablePushHint": "Tap to enable phone alerts for the app",
     "pushStatus": "Status",
     "language": "Language",
     "languageSubtitle": "Arabic and English",
