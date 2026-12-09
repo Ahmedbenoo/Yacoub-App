@@ -283,7 +283,7 @@
     "doctorPhoneMissing": "The doctor's phone is not saved",
     "whatsappSent": "The prescription was sent to the patient from the clinic WhatsApp",
     "shareCopied": "Prescription message copied",
-    "printUnavailable": "Printing is available in the browser. Open the prescription and save it as PDF.",
+    "printUnavailable": "Couldn't open printing right now. Try again or share the prescription.",
     "whatsapp": "Send on WhatsApp",
     "number": "Prescription no. {{value}}",
     "draftNumber": "Draft",

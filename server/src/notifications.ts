@@ -14,18 +14,26 @@ type NotificationRow = {
   created_at: string | Date;
 };
 
-function formatWhen(value: string | Date): string {
-  return new Intl.DateTimeFormat('ar-EG', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(value instanceof Date ? value : new Date(value));
-}
-
 function iso(value: string | Date): string {
   return (value instanceof Date ? value : new Date(value)).toISOString();
+}
+
+const APPOINTMENT_MESSAGE_KEYS = new Set(['newAppointment', 'reminder', 'appointmentConfirmed', 'appointmentCancelled']);
+
+async function enrichNotificationData(
+  data: Record<string, string> | undefined,
+): Promise<Record<string, string> | undefined> {
+  if (!data) return data;
+  const appointmentId = data.appointmentId?.trim();
+  if (!appointmentId) return data;
+  const result = await db.query<{ scheduled_at: string | Date }>(
+    'SELECT scheduled_at FROM appointments WHERE id = $1',
+    [appointmentId],
+  );
+  const row = result.rows[0];
+  if (!row) return data;
+  const { time: _stale, ...rest } = data;
+  return { ...rest, scheduledAt: iso(row.scheduled_at) };
 }
 
 function toPublic(row: NotificationRow) {
@@ -95,7 +103,7 @@ export async function notifySavedAppointment(actorUserId: string, appointmentId:
   );
   const row = result.rows[0];
   if (!row) return;
-  const when = formatWhen(row.scheduled_at);
+  const scheduledAt = iso(row.scheduled_at);
   await notifyAppointment({
     actorUserId,
     patientUserId: row.patient_user_id,
@@ -106,7 +114,7 @@ export async function notifySavedAppointment(actorUserId: string, appointmentId:
     body,
     data: {
       appointmentId,
-      time: when,
+      scheduledAt,
       patientName: `${row.patient_first} ${row.patient_last}`.trim(),
       doctorName: `${row.doctor_first} ${row.doctor_last}`.trim(),
     },
@@ -149,7 +157,15 @@ export async function listNotifications(userId: string) {
     `SELECT * FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50`,
     [userId],
   );
-  const data = result.rows.map(toPublic);
+  const data = await Promise.all(
+    result.rows.map(async (row) => {
+      const item = toPublic(row);
+      if (item.messageKey && APPOINTMENT_MESSAGE_KEYS.has(item.messageKey)) {
+        item.data = await enrichNotificationData(item.data);
+      }
+      return item;
+    }),
+  );
   return { data, meta: { page: 1, limit: 50, total: data.length, totalPages: 1 } };
 }
 
@@ -163,7 +179,11 @@ export async function markNotificationRead(userId: string, id: string) {
     const error = Object.assign(new Error('Notification not found'), { status: 404, code: 'NOT_FOUND' });
     throw error;
   }
-  return toPublic(row);
+  const item = toPublic(row);
+  if (item.messageKey && APPOINTMENT_MESSAGE_KEYS.has(item.messageKey)) {
+    item.data = await enrichNotificationData(item.data);
+  }
+  return item;
 }
 
 export async function markAllNotificationsRead(userId: string): Promise<void> {
@@ -188,21 +208,45 @@ async function sendExpoPush(userId: string, title: string, body: string, data: R
   const tokens = await db.query<{ token: string }>('SELECT token FROM device_tokens WHERE user_id = $1', [userId]);
   if (!tokens.rows.length) return;
   const accessToken = process.env.EXPO_ACCESS_TOKEN;
-  await fetch('https://exp.host/--/api/v2/push/send', {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-    },
-    body: JSON.stringify(
-      tokens.rows.map((row) => ({
-        to: row.token,
-        title,
-        body,
-        sound: 'default',
-        data,
-      })),
-    ),
-  }).catch(() => undefined);
+  const payload = tokens.rows.map((row) => ({
+    to: row.token,
+    title,
+    body,
+    sound: 'default',
+    channelId: 'default',
+    priority: 'high',
+    data,
+  }));
+  try {
+    const response = await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Accept-Encoding': 'gzip, deflate',
+        'Content-Type': 'application/json',
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+    const result = (await response.json().catch(() => null)) as
+      | { data?: Array<{ status?: string; message?: string; details?: { error?: string } }> }
+      | null;
+    const tickets = Array.isArray(result?.data) ? result.data : [];
+    const stale: string[] = [];
+    tickets.forEach((ticket, index) => {
+      if (ticket?.status === 'ok') return;
+      const error = ticket?.details?.error || ticket?.message || 'unknown';
+      console.error(`Expo push failed for user ${userId}:`, error);
+      if (error === 'DeviceNotRegistered' || error.includes('DeviceNotRegistered')) {
+        const token = tokens.rows[index]?.token;
+        if (token) stale.push(token);
+      }
+    });
+    for (const token of stale) {
+      await db.query('DELETE FROM device_tokens WHERE token = $1', [token]);
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'unknown error';
+    console.error('Expo push request failed', message);
+  }
 }

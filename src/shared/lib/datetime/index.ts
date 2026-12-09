@@ -1,5 +1,9 @@
+export function displayLocale(locale = 'en'): string {
+  return locale === 'ar' || locale.startsWith('ar-') ? 'ar-EG' : locale === 'en' ? 'en-GB' : locale;
+}
+
 export function formatDisplayDate(isoDate: string, locale = 'en'): string {
-  return new Intl.DateTimeFormat(locale, {
+  return new Intl.DateTimeFormat(displayLocale(locale), {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -8,7 +12,7 @@ export function formatDisplayDate(isoDate: string, locale = 'en'): string {
 }
 
 export function formatDisplayTime(isoDate: string, locale = 'en'): string {
-  return new Intl.DateTimeFormat(locale, {
+  return new Intl.DateTimeFormat(displayLocale(locale), {
     hour: 'numeric',
     minute: '2-digit',
   }).format(new Date(isoDate));
@@ -19,7 +23,7 @@ export function formatDisplayDateTime(isoDate: string, locale = 'en'): string {
 }
 
 export function formatDisplayDateTimeCompact(isoDate: string, locale = 'en'): string {
-  const date = new Intl.DateTimeFormat(locale, {
+  const date = new Intl.DateTimeFormat(displayLocale(locale), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',

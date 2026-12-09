@@ -15,6 +15,9 @@ export function useNotificationsQuery(limit?: number) {
     enabled: isAuthenticated && Boolean(userId),
     staleTime: 0,
     refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    // Keep the in-app inbox fresh even when OS push is delayed or denied.
+    refetchInterval: isAuthenticated ? 20_000 : false,
   });
 
   const data = useMemo(() => {

@@ -9,6 +9,7 @@ import { Text } from '@/shared/components/ui/Text';
 import { useLayoutDirection } from '@/shared/hooks/useLayoutDirection';
 import { useResolvedColorScheme } from '@/shared/hooks/useTheme';
 import { themeBg } from '@/shared/lib/utils';
+import { useLocaleStore } from '@/shared/stores';
 import type { Notification } from '@/shared/types/models/notification';
 
 interface NotificationItemProps {
@@ -18,7 +19,8 @@ interface NotificationItemProps {
 
 export function NotificationItem({ notification, onPress }: NotificationItemProps) {
   const { t } = useTranslation('appointments');
-  const { title, body } = getNotificationCopy(notification, t);
+  const locale = useLocaleStore((s) => s.locale);
+  const { title, body } = getNotificationCopy(notification, t, locale);
   const isUnread = !notification.readAt;
   const { isRtl } = useLayoutDirection();
   const isDark = useResolvedColorScheme() === 'dark';

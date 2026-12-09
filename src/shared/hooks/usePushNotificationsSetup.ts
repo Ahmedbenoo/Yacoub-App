@@ -19,16 +19,20 @@ export function usePushNotificationsSetup() {
   useEffect(() => {
     if (!isAuthenticated || !userId || Platform.OS === 'web') return;
 
-    registerPushToken(userId);
+    void registerPushToken(userId).catch(() => undefined);
   }, [isAuthenticated, userId]);
 
   useEffect(() => {
+    if (Platform.OS === 'web') return;
+
     const receivedSub = addNotificationReceivedListener(() => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     });
 
     const responseSub = addNotificationResponseListener((response) => {
-      const appointmentId = response.notification.request.content.data?.appointmentId;
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
+      const data = response.notification.request.content.data ?? {};
+      const appointmentId = data.appointmentId;
       const role = useAuthStore.getState().activeRole;
 
       if (typeof appointmentId === 'string' && role) {

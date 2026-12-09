@@ -292,7 +292,7 @@ async function notifyOthers(
       body,
       data: {
         appointmentId: appointment.id,
-        time: appointment.scheduledAt,
+        scheduledAt: appointment.scheduledAt,
         patientName: `${appointment.patient.firstName} ${appointment.patient.lastName}`.trim(),
         doctorName: `${appointment.doctor.firstName} ${appointment.doctor.lastName}`.trim(),
       },

@@ -38,7 +38,9 @@
         "expo-build-properties",
         {
           "android": {
-            "abiFilters": ["arm64-v8a"],
+            "abiFilters": [
+              "arm64-v8a"
+            ],
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
             "enablePngCrunchInReleaseBuilds": true,
@@ -75,7 +77,8 @@
         {
           "locationWhenInUsePermission": "MUNJEZ MED محتاج موقعك لتحديد مكان العيادة على الخريطة."
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true

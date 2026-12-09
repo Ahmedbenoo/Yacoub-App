@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'react';
 import { Pressable } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import Toast from 'react-native-toast-message';
 
 import { Row } from '@/shared/components/layout/Row';
 import {
   getPushPermissionStatus,
+  registerPushToken,
   requestPushPermissions,
   type PushPermissionStatus,
 } from '@/shared/lib/push-notifications';
 import { Text } from '@/shared/components/ui/Text';
+import { useAuthStore } from '@/shared/stores';
 
 export function PushNotificationSetting() {
   const { t } = useTranslation('common');
+  const userId = useAuthStore((s) => s.user?.id);
   const [status, setStatus] = useState<PushPermissionStatus>('undetermined');
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     getPushPermissionStatus().then(setStatus);
@@ -26,15 +31,26 @@ export function PushNotificationSetting() {
   }[status];
 
   const handlePress = async () => {
-    if (status === 'unsupported') return;
-    const nextStatus = await requestPushPermissions();
-    setStatus(nextStatus);
+    if (status === 'unsupported' || busy) return;
+    setBusy(true);
+    try {
+      const nextStatus = await requestPushPermissions();
+      setStatus(nextStatus);
+      if (nextStatus === 'granted' && userId) {
+        await registerPushToken(userId);
+        Toast.show({ type: 'success', text1: t('settings.pushEnabled') });
+      }
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <Pressable
-      onPress={handlePress}
-      disabled={status === 'unsupported' || status === 'granted'}
+      onPress={() => {
+        void handlePress();
+      }}
+      disabled={status === 'unsupported' || status === 'granted' || busy}
       className="active:opacity-70"
     >
       <Row className="items-center justify-between">
