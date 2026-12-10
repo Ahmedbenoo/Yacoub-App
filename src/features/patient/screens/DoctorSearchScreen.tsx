@@ -4,7 +4,6 @@ import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { getClinicAddressLine, getClinicName, getClinicStreet } from '@/features/clinic/lib/formatters';
-import { searchClinicsSync } from '@/shared/api/mock/clinics.mock';
 import { ClinicList } from '@/features/patient/components/ClinicList';
 import { DoctorList } from '@/features/patient/components/DoctorList';
 import { SpecialtyShortcuts } from '@/features/patient/components/SpecialtyShortcuts';
@@ -134,12 +133,7 @@ export function DoctorSearchScreen() {
           clinicOffersSpecialty(clinic, facilitySpecialty, doctors, locale) &&
           clinicMatchesSearch(clinic, query, doctors, locale),
       );
-      if (matched.length > 0) return matched;
-      return searchClinicsSync({ limit: 50 }).data.filter(
-        (clinic) =>
-          clinicOffersSpecialty(clinic, facilitySpecialty, [], locale) &&
-          clinicMatchesSearch(clinic, query, [], locale),
-      );
+      return matched;
     }
     if (mode !== 'clinics') return all;
     return all.filter((clinic) => {

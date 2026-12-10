@@ -25,11 +25,23 @@ function usesRealClinicApi(): boolean {
   return !env.useMockApi || Boolean(token && !token.startsWith('mock-'));
 }
 
+// Clinic payloads include the cover, logo, and gallery. On Render that response
+// can take well over the old 4s cutoff, which made the app treat the clinic as missing.
+const CLINIC_REQUEST_TIMEOUT_MS = 60_000;
+
 function isLabOrRadiologyClinic(clinic: Clinic) {
   return clinic.specialty === 'Clinical Pathology' || clinic.specialty === 'Radiology';
 }
 
+function emptyClinicPage(filters: ClinicFilters = {}): PaginatedResponse<Clinic> {
+  const page = filters.page ?? 1;
+  const limit = filters.limit ?? 20;
+  return { data: [], meta: { page, limit, total: 0, totalPages: 1 } };
+}
+
 function mergeLabAndRadiologyCatalog(page: PaginatedResponse<Clinic>): PaginatedResponse<Clinic> {
+  // Only used for the offline mock catalog. Live API results must not mix in demo clinics.
+  if (usesRealClinicApi()) return page;
   const extras = searchClinicsSync({ limit: 50 }).data.filter(
     (clinic) => isLabOrRadiologyClinic(clinic) && !page.data.some((item) => item.id === clinic.id),
   );
@@ -63,33 +75,27 @@ export const clinicsService = {
       if (!memberIds.length) return clinics;
       return clinics.filter((clinic) => memberIds.includes(clinic.id));
     }
-    try {
-      const response = await apiClient.get<ApiResponse<Clinic[]>>(endpoints.clinics.list, { timeout: 4000 });
-      return response.data.data;
-    } catch {
-      return mockClinicsService.listForUser(userId);
-    }
+    const response = await apiClient.get<ApiResponse<Clinic[]>>(endpoints.clinics.list, {
+      timeout: CLINIC_REQUEST_TIMEOUT_MS,
+    });
+    return response.data.data ?? [];
   },
 
   search: async (filters: ClinicFilters = {}): Promise<PaginatedResponse<Clinic>> => {
     if (!usesRealClinicApi()) return mockClinicsService.search(filters);
-    try {
-      const response = await apiClient.get<ApiResponse<PaginatedResponse<Clinic>>>(
-        endpoints.clinics.search,
-        { params: filters, timeout: 4000 },
-      );
-      const payload = response.data.data;
-      if (Array.isArray(payload)) {
-        return mergeLabAndRadiologyCatalog({
-          data: payload,
-          meta: { page: 1, limit: payload.length, total: payload.length, totalPages: 1 },
-        });
-      }
-      if (payload?.data?.length) return mergeLabAndRadiologyCatalog(payload);
-      return mergeLabAndRadiologyCatalog(await mockClinicsService.search(filters));
-    } catch {
-      return mockClinicsService.search(filters);
+    const response = await apiClient.get<ApiResponse<PaginatedResponse<Clinic>>>(
+      endpoints.clinics.search,
+      { params: filters, timeout: CLINIC_REQUEST_TIMEOUT_MS },
+    );
+    const payload = response.data.data;
+    if (Array.isArray(payload)) {
+      return {
+        data: payload,
+        meta: { page: 1, limit: payload.length, total: payload.length, totalPages: 1 },
+      };
     }
+    if (payload?.data) return payload;
+    return emptyClinicPage(filters);
   },
 
   remove: async (id: string): Promise<void> => {
@@ -97,17 +103,17 @@ export const clinicsService = {
   },
 
   getById: async (id: string): Promise<Clinic | null> => {
-    const local = getMockClinicById(id) ?? peekCachedClinic(id) ?? (await mockClinicsService.getById(id));
-    if (local) return local;
-    if (!usesRealClinicApi()) return null;
+    if (!usesRealClinicApi()) {
+      return getMockClinicById(id) ?? peekCachedClinic(id) ?? (await mockClinicsService.getById(id));
+    }
     try {
       const response = await apiClient.get<ApiResponse<Clinic>>(endpoints.clinics.detail(id), {
-        timeout: 4000,
+        timeout: CLINIC_REQUEST_TIMEOUT_MS,
       });
       return response.data.data ?? null;
     } catch (error) {
       if (normalizeApiError(error).code === 'NOT_FOUND') return null;
-      return null;
+      throw error;
     }
   },
 

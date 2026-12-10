@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { env } from '@/config/env';
 import { clinicsService, peekCachedClinic } from '@/features/clinic/services/clinics.service';
 import { getMockClinicById, searchClinicsSync } from '@/shared/api/mock/clinics.mock';
 import { queryKeys } from '@/shared/api/query-keys';
@@ -9,10 +10,11 @@ export function useClinicsSearchQuery(filters: ClinicFilters = {}) {
   return useQuery({
     queryKey: queryKeys.clinics.search(filters as Record<string, unknown>),
     queryFn: () => clinicsService.search(filters),
-    placeholderData: () => searchClinicsSync({ ...filters, limit: 50 }),
+    // Never flash demo clinics while the live API is loading.
+    placeholderData: env.useMockApi ? () => searchClinicsSync({ ...filters, limit: 50 }) : undefined,
     staleTime: 0,
     refetchOnMount: 'always',
-    retry: 0,
+    retry: 1,
   });
 }
 
@@ -21,9 +23,9 @@ export function useClinicDetailQuery(id: string) {
     queryKey: queryKeys.clinics.detail(id),
     queryFn: () => clinicsService.getById(id),
     enabled: Boolean(id),
-    placeholderData: () => getMockClinicById(id) ?? peekCachedClinic(id),
+    placeholderData: () => (env.useMockApi ? getMockClinicById(id) : undefined) ?? peekCachedClinic(id),
     staleTime: 1000 * 60 * 10,
-    retry: 0,
+    retry: 1,
   });
 }
 
