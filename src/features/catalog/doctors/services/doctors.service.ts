@@ -32,35 +32,31 @@ export const doctorsService = {
     const token = getAuthToken();
     const useMock = env.useMockApi && (!token || token.startsWith('mock-'));
     if (useMock) return mockDoctorsService.list(filters);
-    try {
-      const response = await apiClient.get<ApiResponse<PaginatedResponse<DoctorProfile>>>(
-        endpoints.doctors.list,
-        { params: filters, timeout: 4000 },
-      );
-      const payload = response.data.data;
-      if (payload?.data?.length) return payload;
-      return mockDoctorsService.list(filters);
-    } catch {
-      return mockDoctorsService.list(filters);
-    }
+    const response = await apiClient.get<ApiResponse<PaginatedResponse<DoctorProfile>>>(
+      endpoints.doctors.list,
+      { params: filters, timeout: 60_000 },
+    );
+    const payload = response.data.data;
+    if (payload?.data) return payload;
+    return {
+      data: [],
+      meta: { page: filters.page ?? 1, limit: filters.limit ?? 20, total: 0, totalPages: 1 },
+    };
   },
 
   getById: async (id: string): Promise<DoctorProfile> => {
-    const local = peekCachedDoctor(id);
-    if (local) return local;
     const token = getAuthToken();
     const useMock = env.useMockApi && (!token || token.startsWith('mock-'));
     if (useMock) {
-      return mockDoctorsService.getById(id);
+      return peekCachedDoctor(id) ?? mockDoctorsService.getById(id);
     }
-    try {
-      const response = await apiClient.get<ApiResponse<DoctorProfile>>(endpoints.doctors.detail(id), {
-        timeout: 4000,
-      });
-      return response.data.data;
-    } catch {
-      return mockDoctorsService.getById(id);
-    }
+    const response = await apiClient.get<ApiResponse<DoctorProfile>>(endpoints.doctors.detail(id), {
+      timeout: 60_000,
+    });
+    if (response.data.data) return response.data.data;
+    const cached = queryClient.getQueryData<DoctorProfile>(queryKeys.doctors.detail(id));
+    if (cached) return cached;
+    throw new Error('Doctor not found');
   },
 
   getAvailability: async (id: string): Promise<DoctorAvailability> => {

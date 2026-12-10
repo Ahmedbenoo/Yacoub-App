@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { env } from '@/config/env';
 import { doctorsService, peekCachedDoctor } from '@/features/catalog/doctors/services/doctors.service';
 import { listDoctorsSync } from '@/shared/api/mock/doctors.mock';
 import { queryKeys } from '@/shared/api/query-keys';
@@ -11,9 +12,9 @@ export function useDoctorsQuery(filters: DoctorFilters = {}) {
   return useQuery({
     queryKey: queryKeys.doctors.list(scopedFilters as Record<string, unknown>),
     queryFn: () => doctorsService.list(scopedFilters),
-    placeholderData: () => listDoctorsSync(scopedFilters),
+    placeholderData: env.useMockApi ? () => listDoctorsSync(scopedFilters) : undefined,
     staleTime: 1000 * 60 * 5,
-    retry: 0,
+    retry: 1,
   });
 }
 
