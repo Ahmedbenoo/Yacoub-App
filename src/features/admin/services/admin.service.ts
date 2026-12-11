@@ -10,6 +10,11 @@ import { mockDoctorsService } from '@/shared/api/mock/doctors.mock';
 import { mockPatientsService } from '@/shared/api/mock/patients.mock';
 import { ownerRegistrationMock } from '@/shared/api/mock/owner-registration.mock';
 import { endpoints } from '@/shared/api/endpoints';
+import {
+  encodeLanguagesWithYears,
+  normalizeDoctorProfile,
+  readYearsFromLanguages,
+} from '@/shared/lib/doctor-experience';
 import { getActiveClinicId, getAuthToken } from '@/shared/stores';
 import type { ApiResponse } from '@/shared/types/models';
 import type {
@@ -59,12 +64,19 @@ export const adminService = {
   },
 
   updateDoctor: async (id: string, payload: UpdateDoctorPayload): Promise<DoctorProfile> => {
-    if (!usesRealSession()) return mockDoctorsService.update(id, payload);
+    const years =
+      payload.yearsExperience ?? readYearsFromLanguages(payload.languages, 0);
+    const nextPayload: UpdateDoctorPayload = {
+      ...payload,
+      languages: encodeLanguagesWithYears(payload.languages, years),
+      yearsExperience: years,
+    };
+    if (!usesRealSession()) return normalizeDoctorProfile(await mockDoctorsService.update(id, nextPayload));
     const response = await apiClient.patch<ApiResponse<DoctorProfile>>(
       endpoints.admin.updateDoctor(id),
-      payload,
+      nextPayload,
     );
-    return response.data.data;
+    return normalizeDoctorProfile(response.data.data);
   },
 
   updatePatient: async (id: string, payload: UpdatePatientPayload): Promise<PatientProfile> => {
@@ -77,12 +89,47 @@ export const adminService = {
   },
 
   createDoctor: async (payload: CreateDoctorPayload): Promise<CreateDoctorResult> => {
-    if (!usesRealSession()) return mockDoctorsService.create(payload);
-    const response = await apiClient.post<ApiResponse<DoctorProfile>>(
+    const years = payload.yearsExperience ?? 0;
+    const nextPayload: CreateDoctorPayload = {
+      ...payload,
+      languages: encodeLanguagesWithYears(payload.languages, years),
+      yearsExperience: years,
+    };
+    if (!usesRealSession()) {
+      const created = await mockDoctorsService.create(nextPayload);
+      return { ...normalizeDoctorProfile(created), linkedExisting: created.linkedExisting, credentialsWhatsApp: created.credentialsWhatsApp };
+    }
+    const response = await apiClient.post<ApiResponse<CreateDoctorResult>>(
       endpoints.admin.createDoctor,
-      payload,
+      nextPayload,
     );
-    return response.data.data as CreateDoctorResult;
+    const created = response.data.data;
+    const normalized = {
+      ...normalizeDoctorProfile(created),
+      linkedExisting: created.linkedExisting,
+      credentialsWhatsApp: created.credentialsWhatsApp,
+    };
+    // Older Render builds strip yearsExperience; persist it through languages via update.
+    if (!created.linkedExisting && years > 0 && normalized.yearsExperience === 0) {
+      try {
+        const repaired = await adminService.updateDoctor(created.id, {
+          specialty: created.specialty || nextPayload.specialty,
+          phone: created.phone ?? nextPayload.phone,
+          bio: created.bio ?? nextPayload.bio,
+          branchName: created.branchName || nextPayload.branchName,
+          languages: nextPayload.languages,
+          yearsExperience: years,
+        });
+        return {
+          ...repaired,
+          linkedExisting: false,
+          credentialsWhatsApp: created.credentialsWhatsApp,
+        };
+      } catch {
+        return normalized;
+      }
+    }
+    return normalized;
   },
 
   listSecretaries: async (): Promise<SecretaryProfile[]> => {

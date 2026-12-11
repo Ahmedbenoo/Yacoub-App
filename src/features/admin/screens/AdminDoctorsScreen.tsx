@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AddStaffRoleMenu } from '@/features/admin/components/AddStaffRoleMenu';
 import { AdminDoctorList } from '@/features/admin/components/AdminDoctorList';
-import { useAdminDoctorsQuery, useAdminSecretariesQuery } from '@/features/admin/hooks';
+import { useAdminDoctorsQuery, useAdminSecretariesQuery, useUpdateDoctorMutation } from '@/features/admin/hooks';
 import { branchNameForClinic } from '@/features/admin/lib/branches';
 import { getClinicName } from '@/features/clinic/lib/formatters';
 import { useUserClinicsQuery } from '@/features/clinic/hooks';
@@ -74,13 +74,48 @@ export function AdminDoctorsScreen() {
     allClinics: true,
   });
   const secretariesQuery = useAdminSecretariesQuery();
+  const updateDoctor = useUpdateDoctorMutation();
+  const healedSpecialtyIds = useRef(new Set<string>());
 
-  const doctors = (doctorsQuery.data?.data ?? []).filter((doctor) => {
-    if (roleTab === 'secretaries') return false;
-    const belongsToOwner = ownedClinicIds.some((clinicId) => doctorMatchesClinic(doctor, clinicId));
-    if (!belongsToOwner) return false;
-    return clinicTab === 'all' || doctorMatchesClinic(doctor, clinicTab);
-  });
+  const doctors = (doctorsQuery.data?.data ?? [])
+    .map((doctor) => {
+      if (doctor.specialty?.trim()) return doctor;
+      const clinic = (clinics ?? []).find(
+        (item) => item.id === doctor.clinicId || doctorMatchesClinic(doctor, item.id),
+      );
+      if (!clinic?.specialty?.trim()) return doctor;
+      return { ...doctor, specialty: clinic.specialty };
+    })
+    .filter((doctor) => {
+      if (roleTab === 'secretaries') return false;
+      const belongsToOwner = ownedClinicIds.some((clinicId) => doctorMatchesClinic(doctor, clinicId));
+      if (!belongsToOwner) return false;
+      return clinicTab === 'all' || doctorMatchesClinic(doctor, clinicTab);
+    });
+
+  useEffect(() => {
+    if (!clinics?.length || !doctorsQuery.data?.data?.length) return;
+    for (const doctor of doctorsQuery.data.data) {
+      if (doctor.specialty?.trim() || healedSpecialtyIds.current.has(doctor.id)) continue;
+      const clinic = clinics.find(
+        (item) => item.id === doctor.clinicId || doctorMatchesClinic(doctor, item.id),
+      );
+      const specialty = clinic?.specialty?.trim();
+      if (!specialty) continue;
+      healedSpecialtyIds.current.add(doctor.id);
+      updateDoctor.mutate({
+        id: doctor.id,
+        payload: {
+          specialty,
+          phone: doctor.phone,
+          bio: doctor.bio,
+          branchName: doctor.branchName,
+          languages: doctor.languages,
+          yearsExperience: doctor.yearsExperience,
+        },
+      });
+    }
+  }, [clinics, doctorsQuery.data?.data, updateDoctor]);
 
   const query = search.trim().toLowerCase();
   const secretaries = (secretariesQuery.data ?? []).filter((secretary) => {

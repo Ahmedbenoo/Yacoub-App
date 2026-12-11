@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { occupiedSlotIsos } from './appointments.js';
 import { db } from './db.js';
+import { resolveYearsExperience, stripYearsLanguageTag } from './doctor-experience.js';
 
 type DoctorRow = {
   id: string;
@@ -230,7 +231,9 @@ async function applyUserAvatars(rows: DoctorRow[]): Promise<DoctorRow[]> {
   });
 }
 
-function toPublicDoctor(row: DoctorRow): PublicDoctor {
+function toPublicDoctor(row: DoctorRow & { clinic_specialty?: string | null }): PublicDoctor {
+  const languages = stripYearsLanguageTag(readLanguages(row.languages));
+  const specialty = row.specialty?.trim() || row.clinic_specialty?.trim() || '';
   return {
     id: row.id,
     clinicId: row.clinic_id,
@@ -238,25 +241,30 @@ function toPublicDoctor(row: DoctorRow): PublicDoctor {
     lastName: row.last_name,
     email: row.offers_home_visits === true ? '' : row.email ?? '',
     phone: row.offers_home_visits === true ? undefined : row.phone ?? undefined,
-    specialty: row.specialty,
+    specialty,
     bio: row.bio ?? undefined,
     rating: Number(row.rating),
     reviewCount: row.review_count,
-    yearsExperience: row.years_experience,
+    yearsExperience: resolveYearsExperience(Number(row.years_experience) || 0, readLanguages(row.languages)),
     branchId: row.branch_id,
     branchName: row.branch_name,
     avatarUrl: row.avatar_url ?? undefined,
     gender: row.gender === 'male' || row.gender === 'female' ? row.gender : undefined,
-    languages: readLanguages(row.languages),
+    languages,
     sharePercent: row.share_percent ?? undefined,
     isActive: row.is_active,
     offersHomeVisits: row.offers_home_visits === true,
   };
 }
 
-async function doctorById(id: string): Promise<DoctorRow | undefined> {
-  const result = await db.query<DoctorRow>(
-    'SELECT * FROM doctors WHERE id = $1 OR user_id = $1 ORDER BY id LIMIT 1',
+async function doctorById(id: string): Promise<(DoctorRow & { clinic_specialty?: string | null }) | undefined> {
+  const result = await db.query<DoctorRow & { clinic_specialty?: string | null }>(
+    `SELECT d.*, c.specialty AS clinic_specialty
+     FROM doctors d
+     LEFT JOIN clinics c ON c.id = d.clinic_id
+     WHERE d.id = $1 OR d.user_id = $1
+     ORDER BY d.id
+     LIMIT 1`,
     [id],
   );
   const [row] = await applyUserAvatars(result.rows);
@@ -346,25 +354,51 @@ export async function listDoctors(filters: {
   const search = filters.search?.trim() ?? '';
   const specialty = filters.specialty?.trim() ?? '';
   const clinicId = filters.clinicId?.trim() ?? '';
-  const where = `($1 = true OR is_active = true)
-    AND ($2 = '' OR clinic_id = $2)
-    AND ($3 = '' OR specialty = $3)
+  const where = `($1 = true OR d.is_active = true)
+    AND ($2 = '' OR d.clinic_id = $2)
+    AND ($3 = '' OR COALESCE(NULLIF(TRIM(d.specialty), ''), c.specialty) = $3)
     AND (
       $4 = ''
-      OR first_name ILIKE $5
-      OR last_name ILIKE $5
-      OR specialty ILIKE $5
+      OR d.first_name ILIKE $5
+      OR d.last_name ILIKE $5
+      OR d.specialty ILIKE $5
+      OR COALESCE(c.specialty, '') ILIKE $5
     )`;
   const params = [Boolean(filters.includeInactive), clinicId, specialty, search, `%${search}%`];
-  const totalResult = await db.query<{ total: number }>(`SELECT count(*)::int AS total FROM doctors WHERE ${where}`, params);
+  const totalResult = await db.query<{ total: number }>(
+    `SELECT count(*)::int AS total
+     FROM doctors d
+     LEFT JOIN clinics c ON c.id = d.clinic_id
+     WHERE ${where}`,
+    params,
+  );
   const total = Number(totalResult.rows[0]?.total ?? 0);
-  const result = await db.query<DoctorRow>(
-    `SELECT * FROM doctors
+  const result = await db.query<DoctorRow & { clinic_specialty?: string | null }>(
+    `SELECT d.*, c.specialty AS clinic_specialty
+     FROM doctors d
+     LEFT JOIN clinics c ON c.id = d.clinic_id
      WHERE ${where}
-     ORDER BY id
+     ORDER BY d.id
      LIMIT $6 OFFSET $7`,
     [...params, limit, (page - 1) * limit],
   );
+  // Heal empty doctor specialties from the clinic specialty so owner cards stop looking blank.
+  const emptyIds = result.rows
+    .filter((row) => !row.specialty?.trim() && row.clinic_specialty?.trim())
+    .map((row) => row.id);
+  if (emptyIds.length) {
+    await db.query(
+      `UPDATE doctors d
+       SET specialty = c.specialty, updated_at = now()
+       FROM clinics c
+       WHERE d.clinic_id = c.id
+         AND d.id = ANY($1::text[])
+         AND (d.specialty IS NULL OR TRIM(d.specialty) = '')
+         AND c.specialty IS NOT NULL
+         AND TRIM(c.specialty) <> ''`,
+      [emptyIds],
+    );
+  }
   const rows = await applyUserAvatars(result.rows);
   return {
     data: rows.map(toPublicDoctor),

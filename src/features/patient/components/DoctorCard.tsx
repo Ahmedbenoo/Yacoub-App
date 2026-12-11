@@ -114,7 +114,9 @@ export function DoctorCard({ doctor, href, onPress, variant = 'row', tileWidth, 
           {formatDoctorTitle(doctor.firstName, doctor.lastName, t)}
         </Text>
         <View className="flex-row flex-wrap items-center gap-1">
-          <Badge label={formatSpecialty(doctor.specialty, t)} variant="info" />
+          {doctor.specialty?.trim() ? (
+            <Badge label={formatSpecialty(doctor.specialty, t)} variant="info" />
+          ) : null}
           {doctor.isActive === false && (
             <Badge label={t('search.inactive')} variant="warning" />
           )}
