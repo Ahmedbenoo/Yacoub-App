@@ -22,19 +22,6 @@ export function ClinicSwitcher({ compact = false, onSwitched }: ClinicSwitcherPr
   const switchMutation = useSwitchClinicMutation();
 
   if (isLoading || !clinics?.length) return null;
-  if (clinics.length === 1 && compact) {
-    const clinic = clinics[0];
-    return (
-      <View className="gap-1">
-        <Text variant="label" muted>
-          {t('active')}
-        </Text>
-        <Text variant="bodySm">{getClinicName(clinic, locale)}</Text>
-      </View>
-    );
-  }
-
-  if (clinics.length === 1) return null;
 
   return (
     <View className="gap-2">
