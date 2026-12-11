@@ -10,7 +10,7 @@ import { SettingsPanel } from '@/shared/components/layout/SettingsPanel';
 import { Button } from '@/shared/components/ui/Button';
 import { Text } from '@/shared/components/ui/Text';
 import { clinicsService } from '@/features/clinic/services/clinics.service';
-import { useActiveClinicQuery } from '@/features/clinic/hooks/useClinicQueries';
+import { useActiveClinicQuery, useUserClinicsQuery } from '@/features/clinic/hooks/useClinicQueries';
 import { getClinicName } from '@/features/clinic/lib/formatters';
 import { queryKeys } from '@/shared/api/query-keys';
 import { useAuthStore, useLocaleStore } from '@/shared/stores';
@@ -22,7 +22,12 @@ export default function AdminMoreScreen() {
   const queryClient = useQueryClient();
   const userId = useAuthStore((s) => s.user?.id);
   const activeClinicId = useAuthStore((s) => s.activeClinicId);
-  const canAddClinic = userId ? clinicsService.ownerHasCenter(userId) : false;
+  const { data: ownedClinics } = useUserClinicsQuery();
+  const canAddClinic = Boolean(
+    userId &&
+      (clinicsService.ownerHasCenter(userId) ||
+        (ownedClinics ?? []).some((clinic) => !clinic.ownerUserId || clinic.ownerUserId === userId)),
+  );
   const clinicQuery = useActiveClinicQuery();
   const clinicName = clinicQuery.data ? getClinicName(clinicQuery.data, locale) : '';
 
