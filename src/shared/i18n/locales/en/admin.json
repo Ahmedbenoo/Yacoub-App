@@ -47,9 +47,17 @@
     "shareHint": "Taken from the visit fee. The rest stays with the clinic.",
     "branch": "Branch",
     "experience": "Experience",
+    "yearsExperience": "Years of experience",
+    "yearsExperiencePlaceholder": "e.g. 10",
     "years": "{{years}} years",
     "languages": "Languages",
-    "languagesHint": "Languages (comma-separated)",
+    "languagesHint": "Languages",
+    "languagesPlaceholder": "Select languages",
+    "languageOptions": {
+      "Arabic": "Arabic",
+      "English": "English",
+      "French": "French"
+    },
     "specialtyLabel": "Specialty",
     "specialtyPlaceholder": "Select specialty",
     "schedule": "Manage schedule",

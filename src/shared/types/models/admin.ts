@@ -40,6 +40,7 @@ export interface UpdateDoctorPayload {
   bio?: string;
   branchName: string;
   languages: string[];
+  yearsExperience?: number;
   sharePercent?: number;
   avatarUrl?: string;
 }
@@ -60,6 +61,7 @@ export interface CreateDoctorPayload {
   specialty: string;
   branchName: string;
   languages: string[];
+  yearsExperience?: number;
   bio?: string;
 }
 

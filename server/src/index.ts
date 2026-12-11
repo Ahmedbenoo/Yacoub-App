@@ -1849,6 +1849,7 @@ const staffDoctorBody = z.object({
   specialty: z.string().min(2),
   branchName: z.string().min(1),
   languages: z.array(z.string()).default([]),
+  yearsExperience: z.number().int().min(0).max(60).optional(),
   bio: z.string().optional(),
 });
 
@@ -1858,6 +1859,7 @@ const updateDoctorBody = z.object({
   bio: z.string().optional(),
   branchName: z.string().min(1),
   languages: z.array(z.string()).default([]),
+  yearsExperience: z.number().int().min(0).max(60).optional(),
   sharePercent: z.number().optional(),
   avatarUrl: z.string().optional(),
 });

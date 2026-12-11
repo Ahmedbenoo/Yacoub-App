@@ -194,6 +194,7 @@ export async function createDoctor(
     specialty: string;
     branchName: string;
     languages: string[];
+    yearsExperience?: number;
     bio?: string;
   },
 ) {
@@ -242,11 +243,13 @@ export async function createDoctor(
     clinicId,
   ]);
   const languages = input.languages.length ? input.languages : ['Arabic'];
+  const yearsExperience =
+    input.yearsExperience == null ? 0 : Math.min(60, Math.max(0, Math.round(input.yearsExperience)));
   await db.query(
     `INSERT INTO doctors (
        id, user_id, clinic_id, first_name, last_name, email, phone, specialty, bio,
-       branch_id, branch_name, languages
-     ) VALUES ($1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+       branch_id, branch_name, languages, years_experience
+     ) VALUES ($1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [
       userId,
       clinicId,
@@ -259,6 +262,7 @@ export async function createDoctor(
       clinicId,
       input.branchName || clinic.rows[0]?.name || 'Clinic',
       JSON.stringify(languages),
+      yearsExperience,
     ],
   );
   await defaultSlots(userId);
@@ -460,6 +464,7 @@ export async function updateDoctor(
     bio?: string;
     branchName: string;
     languages: string[];
+    yearsExperience?: number;
     sharePercent?: number;
     avatarUrl?: string;
   },
@@ -467,14 +472,30 @@ export async function updateDoctor(
   await requireAdmin(actorId, clinicId);
   const phone = input.phone ? normalizePhone(input.phone) : null;
   const share = input.sharePercent == null ? null : Math.min(100, Math.max(0, Math.round(input.sharePercent)));
+  const years =
+    input.yearsExperience == null
+      ? null
+      : Math.min(60, Math.max(0, Math.round(input.yearsExperience)));
   const avatar = input.avatarUrl?.trim() ? input.avatarUrl.trim() : null;
   const result = await db.query<DoctorRow>(
     `UPDATE doctors
      SET specialty = $2, phone = COALESCE($3, phone), bio = $4, branch_name = $5, languages = $6,
-         share_percent = $7, avatar_url = COALESCE($9, avatar_url), updated_at = now()
+         share_percent = $7, years_experience = COALESCE($10, years_experience),
+         avatar_url = COALESCE($9, avatar_url), updated_at = now()
      WHERE (id = $1 OR user_id = $1) AND clinic_id = $8
      RETURNING *`,
-    [id, input.specialty, phone, input.bio?.trim() || null, input.branchName, JSON.stringify(input.languages), share, clinicId, avatar],
+    [
+      id,
+      input.specialty,
+      phone,
+      input.bio?.trim() || null,
+      input.branchName,
+      JSON.stringify(input.languages),
+      share,
+      clinicId,
+      avatar,
+      years,
+    ],
   );
   if (!result.rows[0]) throw httpError(404, 'NOT_FOUND', 'Doctor not found');
   return toDoctor(result.rows[0]);

@@ -7,7 +7,11 @@ export const updateDoctorSchema = z.object({
   phone: z.string().optional(),
   bio: z.string().optional(),
   branchId: z.string().min(1, 'branchRequired'),
-  languages: z.string().min(2, 'languagesMin'),
+  languages: z.array(z.string()).min(1, 'languagesMin'),
+  yearsExperience: z
+    .string()
+    .regex(/^\d+$/, 'yearsExperienceInvalid')
+    .refine((value) => Number(value) <= 60, 'yearsExperienceInvalid'),
   sharePercent: z
     .string()
     .regex(/^\d+$/, 'specialtyRequired')
@@ -28,7 +32,11 @@ export const createDoctorSchema = z.object({
   password: z.string().min(8, 'passwordMin'),
   specialty: z.string().min(1, 'specialtyRequired'),
   branchId: z.string().optional(),
-  languages: z.string().optional(),
+  languages: z.array(z.string()).min(1, 'languagesMin'),
+  yearsExperience: z
+    .string()
+    .regex(/^\d+$/, 'yearsExperienceInvalid')
+    .refine((value) => Number(value) <= 60, 'yearsExperienceInvalid'),
   bio: z.string().optional(),
 });
 
