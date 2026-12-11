@@ -1,5 +1,5 @@
 import { db } from './db.js';
-import { isSameClinicDay } from './clinic-time.js';
+import { isSameClinicDay, isSameClinicMonth, isSameClinicYear } from './clinic-time.js';
 
 type AppointmentRow = {
   status: string;
@@ -23,6 +23,8 @@ export type ClinicStats = {
   appointmentsPending: number;
   completedThisMonth: number;
 };
+
+export type ReportPeriod = 'daily' | 'monthly' | 'yearly';
 
 export type ClinicReport = {
   id: string;
@@ -60,8 +62,11 @@ function isSameDay(value: string | Date, day = new Date()): boolean {
 }
 
 function inMonth(value: string | Date, day = new Date()): boolean {
-  const date = asDate(value);
-  return date.getFullYear() === day.getFullYear() && date.getMonth() === day.getMonth();
+  return isSameClinicMonth(value, day);
+}
+
+function inYear(value: string | Date, day = new Date()): boolean {
+  return isSameClinicYear(value, day);
 }
 
 async function requireAdmin(userId: string, clinicId: string): Promise<void> {
@@ -117,27 +122,68 @@ function egpAr(amount: number): string {
   return `${amount.toLocaleString('en-US')} ج.م`;
 }
 
-async function buildReport(clinicId: string): Promise<ClinicReport> {
+function periodMeta(kind: ReportPeriod, now: Date) {
+  if (kind === 'daily') {
+    return {
+      idSuffix: 'daily',
+      title: 'Daily report',
+      titleAr: 'تقرير يومي',
+      period: new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now),
+      periodAr: new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now),
+      highlightEn: 'Numbers cover today’s bookings and payments (Cairo time)',
+      highlightAr: 'الأرقام بتشمل حجوزات ومدفوعات النهاردة (توقيت القاهرة)',
+      matchesAppointment: (value: string | Date) => isSameDay(value, now),
+      matchesInvoice: (value: string | Date) => isSameDay(value, now),
+    };
+  }
+  if (kind === 'yearly') {
+    return {
+      idSuffix: 'yearly',
+      title: 'Yearly report',
+      titleAr: 'تقرير سنوي',
+      period: new Intl.DateTimeFormat('en', { year: 'numeric' }).format(now),
+      periodAr: new Intl.DateTimeFormat('ar-EG', { year: 'numeric' }).format(now),
+      highlightEn: 'Numbers cover this calendar year (Cairo time)',
+      highlightAr: 'الأرقام بتشمل السنة الحالية (توقيت القاهرة)',
+      matchesAppointment: (value: string | Date) => inYear(value, now),
+      matchesInvoice: (value: string | Date) => inYear(value, now),
+    };
+  }
+  return {
+    idSuffix: 'monthly',
+    title: 'Monthly report',
+    titleAr: 'تقرير شهري',
+    period: new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(now),
+    periodAr: new Intl.DateTimeFormat('ar-EG', { month: 'long', year: 'numeric' }).format(now),
+    highlightEn: 'Doctor share is taken from paid visit invoices this month',
+    highlightAr: 'نصيب الدكتور بيتحسب من فواتير الكشف المدفوعة في الشهر',
+    matchesAppointment: (value: string | Date) => inMonth(value, now),
+    matchesInvoice: (value: string | Date) => inMonth(value, now),
+  };
+}
+
+async function buildReport(clinicId: string, kind: ReportPeriod): Promise<ClinicReport> {
   const now = new Date();
-  const monthAppointments = (await appointmentsFor(clinicId)).filter((row) => inMonth(row.scheduled_at, now));
+  const meta = periodMeta(kind, now);
+  const monthAppointments = (await appointmentsFor(clinicId)).filter((row) =>
+    meta.matchesAppointment(row.scheduled_at),
+  );
   const monthInvoices = (await invoicesFor(clinicId)).filter((row) => {
     if (row.status === 'void') return false;
-    return inMonth(row.paid_at ?? row.created_at, now);
+    return meta.matchesInvoice(row.paid_at ?? row.created_at);
   });
   const stats = countAppointments(monthAppointments);
   const money = moneyOf(monthInvoices);
-  const period = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(now);
-  const periodAr = new Intl.DateTimeFormat('ar-EG', { month: 'long', year: 'numeric' }).format(now);
 
   return {
-    id: `report-live-${clinicId}`,
+    id: `report-${meta.idSuffix}-${clinicId}`,
     clinicId,
-    title: 'Branch report',
-    titleAr: 'تقرير الفرع',
+    title: meta.title,
+    titleAr: meta.titleAr,
     description: `${stats.completed} completed, ${stats.cancelled} cancelled, ${stats.online} online bookings`,
     descriptionAr: `اكتمل ${stats.completed}، واتلغى ${stats.cancelled}، والحجز الاونلاين ${stats.online}`,
-    period,
-    periodAr,
+    period: meta.period,
+    periodAr: meta.periodAr,
     generatedAt: now.toISOString(),
     summary: `Show-up rate is ${stats.showRate}%. Online bookings are counted separately from desk bookings.`,
     summaryAr: `نسبة الحضور ${stats.showRate}%. عدد الحجز الاونلاين متسجل لوحده عن حجز الاستقبال.`,
@@ -153,14 +199,8 @@ async function buildReport(clinicId: string): Promise<ClinicReport> {
       { label: 'Clinic share', labelAr: 'نصيب العيادة', value: egp(money.clinicShare), valueAr: egpAr(money.clinicShare), tone: 'primary' },
       { label: 'Open invoices', labelAr: 'فواتير مفتوحة', value: egp(money.open), valueAr: egpAr(money.open), tone: 'warning' },
     ],
-    highlights: [
-      'Each branch keeps its own numbers',
-      'Doctor share is taken from paid visit invoices this month',
-    ],
-    highlightsAr: [
-      'كل فرع له ارقامه لوحده',
-      'نصيب الدكتور بيتحسب من فواتير الكشف المدفوعة في الشهر',
-    ],
+    highlights: ['Each branch keeps its own numbers', meta.highlightEn],
+    highlightsAr: ['كل فرع له ارقامه لوحده', meta.highlightAr],
   };
 }
 
@@ -188,12 +228,24 @@ export async function clinicStats(userId: string, clinicId: string): Promise<Cli
 
 export async function clinicReports(userId: string, clinicId: string): Promise<ClinicReport[]> {
   await requireAdmin(userId, clinicId);
-  return [await buildReport(clinicId)];
+  return [
+    await buildReport(clinicId, 'daily'),
+    await buildReport(clinicId, 'monthly'),
+    await buildReport(clinicId, 'yearly'),
+  ];
 }
 
 export async function clinicReport(userId: string, clinicId: string, id: string): Promise<ClinicReport> {
   await requireAdmin(userId, clinicId);
-  const report = await buildReport(clinicId);
-  if (report.id !== id) throw httpError(404, 'NOT_FOUND', 'Report not found');
-  return report;
+  const kind: ReportPeriod | null = id.startsWith('report-daily-')
+    ? 'daily'
+    : id.startsWith('report-yearly-')
+      ? 'yearly'
+      : id.startsWith('report-monthly-') || id.startsWith('report-live-')
+        ? 'monthly'
+        : null;
+  if (!kind || !id.endsWith(clinicId)) throw httpError(404, 'NOT_FOUND', 'Report not found');
+  const report = await buildReport(clinicId, kind);
+  // Keep old monthly deep-links (`report-live-...`) working.
+  return id.startsWith('report-live-') ? { ...report, id } : report;
 }

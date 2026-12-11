@@ -28,7 +28,11 @@
     "error": "تعذر تحميل التقرير",
     "generatedAt": "تم الإنشاء {{date}}",
     "metrics": "المؤشرات الرئيسية",
-    "highlights": "أبرز النقاط"
+    "highlights": "أبرز النقاط",
+    "filterAll": "الكل",
+    "filterDaily": "يومي",
+    "filterMonthly": "شهري",
+    "filterYearly": "سنوي"
   },
   "doctors": {
     "title": "الأطباء",

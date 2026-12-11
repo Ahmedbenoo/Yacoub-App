@@ -28,7 +28,11 @@
     "error": "Could not load report",
     "generatedAt": "Generated {{date}}",
     "metrics": "Key metrics",
-    "highlights": "Highlights"
+    "highlights": "Highlights",
+    "filterAll": "All",
+    "filterDaily": "Daily",
+    "filterMonthly": "Monthly",
+    "filterYearly": "Yearly"
   },
   "doctors": {
     "title": "Doctors",

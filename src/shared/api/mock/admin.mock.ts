@@ -187,14 +187,28 @@ function countReport(items: ReturnType<typeof listMockAppointments>) {
 function liveReports(scope: string): ClinicReport[] {
   const all = listMockAppointments();
   const branch = all.filter((item) => item.clinicId === scope);
-  const now = new Date().toISOString();
-  const period = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(new Date());
-  const periodAr = new Intl.DateTimeFormat('ar-EG', { month: 'long', year: 'numeric' }).format(new Date());
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+  const sameDay = (iso: string) => {
+    const date = new Date(iso);
+    return (
+      date.getFullYear() === nowDate.getFullYear() &&
+      date.getMonth() === nowDate.getMonth() &&
+      date.getDate() === nowDate.getDate()
+    );
+  };
+  const sameMonth = (iso: string) => {
+    const date = new Date(iso);
+    return date.getFullYear() === nowDate.getFullYear() && date.getMonth() === nowDate.getMonth();
+  };
+  const sameYear = (iso: string) => new Date(iso).getFullYear() === nowDate.getFullYear();
 
   const make = (
     id: string,
     title: string,
     titleAr: string,
+    period: string,
+    periodAr: string,
     items: ReturnType<typeof listMockAppointments>,
     clinicId?: string,
   ): ClinicReport => {
@@ -237,8 +251,37 @@ function liveReports(scope: string): ClinicReport[] {
     };
   };
 
+  const daily = branch.filter((item) => sameDay(item.scheduledAt));
+  const monthly = branch.filter((item) => sameMonth(item.scheduledAt));
+  const yearly = branch.filter((item) => sameYear(item.scheduledAt));
+
   return [
-    make(`report-live-${scope}`, 'Branch report', 'تقرير الفرع', branch, scope),
-    make('report-live-all', 'All clinics', 'تقرير كل العيادات', all),
+    make(
+      `report-daily-${scope}`,
+      'Daily report',
+      'تقرير يومي',
+      new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(nowDate),
+      new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(nowDate),
+      daily,
+      scope,
+    ),
+    make(
+      `report-monthly-${scope}`,
+      'Monthly report',
+      'تقرير شهري',
+      new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(nowDate),
+      new Intl.DateTimeFormat('ar-EG', { month: 'long', year: 'numeric' }).format(nowDate),
+      monthly,
+      scope,
+    ),
+    make(
+      `report-yearly-${scope}`,
+      'Yearly report',
+      'تقرير سنوي',
+      new Intl.DateTimeFormat('en', { year: 'numeric' }).format(nowDate),
+      new Intl.DateTimeFormat('ar-EG', { year: 'numeric' }).format(nowDate),
+      yearly,
+      scope,
+    ),
   ];
 }
