@@ -40,7 +40,6 @@ function clinicMediaCandidates(clinic: Clinic): string[] {
     list.push(uri);
   };
   for (const photo of visibleClinicPhotos(clinic.photoUrls)) push(photo);
-  push(clinic.logoUrl);
   return list;
 }
 
@@ -156,7 +155,7 @@ export function ClinicProfileScreen() {
   const facilityDoctorId = doctors[0]?.id;
   const photos = visibleClinicPhotos(clinic.photoUrls);
   const cover = mediaCandidates[coverIndex];
-  const galleryPhotos = photos.length ? photos : clinic.logoUrl ? [clinic.logoUrl] : [];
+  const galleryPhotos = photos;
   const description = getClinicDescription(clinic, locale);
   const ratingLabel = clinic.reviewCount
     ? formatRating(clinic.rating ?? 0, clinic.reviewCount)
@@ -222,35 +221,17 @@ export function ClinicProfileScreen() {
             zIndex: 1,
           }}
         >
-          <View className="flex-row items-end gap-3">
-            {clinic.logoUrl ? (
-              <Image
-                source={{ uri: clinic.logoUrl }}
-                style={{
-                  width: 56,
-                  height: 56,
-                  borderRadius: 16,
-                  borderWidth: 2,
-                  borderColor: '#FFFFFF',
-                  backgroundColor: '#FFFFFF',
-                }}
-                resizeMode="cover"
-                accessibilityIgnoresInvertColors
-                accessibilityLabel={t('clinicProfile.logo')}
-              />
+          <View className="min-w-0 gap-2">
+            {specialtyLabels[0] ? (
+              <View className="self-start rounded-full bg-white/20 px-3 py-1">
+                <Text variant="caption" className="text-white">
+                  {specialtyLabels[0]}
+                </Text>
+              </View>
             ) : null}
-            <View className="min-w-0 flex-1 gap-2">
-              {specialtyLabels[0] ? (
-                <View className="self-start rounded-full bg-white/20 px-3 py-1">
-                  <Text variant="caption" className="text-white">
-                    {specialtyLabels[0]}
-                  </Text>
-                </View>
-              ) : null}
-              <Text variant="titleLg" className="text-white" numberOfLines={2}>
-                {getClinicName(clinic, locale)}
-              </Text>
-            </View>
+            <Text variant="titleLg" className="text-white" numberOfLines={2}>
+              {getClinicName(clinic, locale)}
+            </Text>
           </View>
           <View className="flex-row items-center gap-2">
             <View className="flex-row items-center gap-1 rounded-full bg-black/45 px-2.5 py-1">

@@ -22,7 +22,7 @@ interface ClinicCardProps {
 }
 
 function coverUri(clinic: Clinic): string | undefined {
-  return visibleClinicPhotos(clinic.photoUrls)[0] || clinic.logoUrl;
+  return visibleClinicPhotos(clinic.photoUrls)[0];
 }
 
 export function ClinicCard({
@@ -96,12 +96,13 @@ export function ClinicCard({
     );
   }
 
+  const rowCover = coverUri(clinic);
   const body = (
     <View className="flex-row items-center gap-3">
-      {clinic.logoUrl ? (
+      {rowCover ? (
         <View className="h-16 w-16 overflow-hidden rounded-2xl">
           <Image
-            source={{ uri: clinic.logoUrl }}
+            source={{ uri: rowCover }}
             style={{ width: 64, height: 64 }}
             resizeMode="cover"
             accessibilityIgnoresInvertColors

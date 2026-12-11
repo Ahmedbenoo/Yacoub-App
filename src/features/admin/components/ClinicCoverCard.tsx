@@ -64,7 +64,6 @@ export function ClinicCoverCard() {
   const photos = visibleClinicPhotos(clinic?.photoUrls);
   const cover = photos[0];
   const gallery = photos.slice(1);
-  const logo = clinic?.logoUrl;
 
   const syncClinic = (updated: { id: string }) => {
     queryClient.setQueryData(queryKeys.clinics.detail(updated.id), updated);
@@ -78,15 +77,6 @@ export function ClinicCoverCard() {
     const updated = await clinicsService.updateListing(clinic.id, { coverUrl });
     syncClinic(updated);
     Toast.show({ type: 'success', text1: 'غلاف العيادة اتسجل' });
-  };
-
-  const changeLogo = async () => {
-    if (!clinic) return;
-    const logoUrl = await pickProfileImage([3, 1]);
-    if (!logoUrl) return;
-    const updated = await clinicsService.setLogo(clinic.id, logoUrl);
-    syncClinic(updated);
-    Toast.show({ type: 'success', text1: 'لوجو العيادة اتسجل' });
   };
 
   const replaceGalleryPhoto = async (galleryIndex: number) => {
@@ -135,17 +125,6 @@ export function ClinicCoverCard() {
     }
   };
 
-  const removeLogo = async () => {
-    if (!clinic) return;
-    try {
-      const updated = await clinicsService.updateListing(clinic.id, { clearLogo: true });
-      syncClinic(updated);
-      Toast.show({ type: 'success', text1: 'اللوجو اتحذف' });
-    } catch {
-      Toast.show({ type: 'error', text1: 'مقدرناش نحذف اللوجو' });
-    }
-  };
-
   const [coverBroken, setCoverBroken] = useState(false);
   useEffect(() => {
     setCoverBroken(false);
@@ -166,9 +145,9 @@ export function ClinicCoverCard() {
   if (!clinic) {
     return (
       <Card className="gap-2">
-        <Text variant="titleSm">غلاف ولوجو العيادة</Text>
+        <Text variant="titleSm">غلاف العيادة</Text>
         <Text variant="bodySm" muted className="text-right leading-5">
-          اختار الفرع النشط من «الفروع» في القائمة تحت، عشان ترفع الغلاف واللوجو اللي بيظهروا للمرضى.
+          اختار الفرع النشط من «الفروع» في القائمة تحت، عشان ترفع الغلاف والصور اللي بتظهر للمرضى.
         </Text>
       </Card>
     );
@@ -212,42 +191,6 @@ export function ClinicCoverCard() {
               />
             ) : null}
           </View>
-        </View>
-        <View className="items-center gap-3 rounded-xl border border-slate-100 p-3 dark:border-slate-700" style={rowStyle}>
-          <Pressable accessibilityRole="button" accessibilityLabel="لوجو العيادة" className="active:opacity-80" onPress={() => void changeLogo()}>
-            <View className="h-12 w-24 items-center justify-center overflow-hidden rounded-lg bg-slate-50 dark:bg-slate-900">
-              {logo ? (
-                <Image
-                  source={{ uri: logo }}
-                  style={{ width: 88, height: 36 }}
-                  resizeMode="contain"
-                  accessibilityIgnoresInvertColors
-                />
-              ) : (
-                <Icon name="clinic" size={20} color="#0D9488" />
-              )}
-            </View>
-          </Pressable>
-          <Pressable className="min-w-0 flex-1 active:opacity-80" onPress={() => void changeLogo()}>
-            <View className="gap-0.5">
-              <Text variant="titleSm">لوجو العيادة</Text>
-              <Text variant="caption" muted>
-                اضغط لتغيير اللوجو
-              </Text>
-            </View>
-          </Pressable>
-          {logo ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="حذف اللوجو"
-              hitSlop={8}
-              onPress={() => confirmDelete(() => void removeLogo())}
-            >
-              <View className="h-9 w-9 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800">
-                <Icon name="trash" size={16} color="#DC2626" />
-              </View>
-            </Pressable>
-          ) : null}
         </View>
         <View className="gap-2">
           <Text variant="titleSm">صور العيادة</Text>
