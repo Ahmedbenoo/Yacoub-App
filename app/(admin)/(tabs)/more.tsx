@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Alert, View } from 'react-native';
+import { Alert } from 'react-native';
 import Toast from 'react-native-toast-message';
 
 import { ClinicRulesPanel } from '@/features/admin/components/ClinicRulesPanel';
@@ -20,9 +20,7 @@ export default function AdminMoreScreen() {
   const { t: tc } = useTranslation('common');
   const locale = useLocaleStore((s) => s.locale);
   const queryClient = useQueryClient();
-  const userId = useAuthStore((s) => s.user?.id);
   const activeClinicId = useAuthStore((s) => s.activeClinicId);
-  const canAddClinic = userId ? clinicsService.ownerHasCenter(userId) : false;
   const clinicQuery = useActiveClinicQuery();
   const clinicName = clinicQuery.data ? getClinicName(clinicQuery.data, locale) : '';
 
@@ -53,26 +51,22 @@ export default function AdminMoreScreen() {
         {t('tabs.more')}
       </Text>
       <ClinicRulesPanel />
-      <View className="mt-8 gap-3">
-        {canAddClinic ? (
-          <Button
-            title={t('clinic.add')}
-            variant="outline"
-            fullWidth
-            onPress={() => router.push('/(admin)/clinic/create')}
-          />
-        ) : null}
-        {activeClinicId ? (
-          <Button
-            title={t('clinic.delete')}
-            variant="danger"
-            fullWidth
-            loading={removeClinic.isPending}
-            onPress={askDelete}
-          />
-        ) : null}
-      </View>
-      <SettingsPanel showAccountCard={false} className="gap-3 pt-0 pb-4" logoutClassName="mt-3" />
+      <SettingsPanel
+        showAccountCard={false}
+        className="gap-3 pt-0 pb-4"
+        logoutClassName="mt-3"
+        afterLogout={
+          activeClinicId ? (
+            <Button
+              title={t('clinic.delete')}
+              variant="danger"
+              fullWidth
+              loading={removeClinic.isPending}
+              onPress={askDelete}
+            />
+          ) : null
+        }
+      />
     </Screen>
   );
 }

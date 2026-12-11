@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +25,8 @@ interface SettingsPanelProps {
   showAccountCard?: boolean;
   className?: string;
   logoutClassName?: string;
+  /** Destructive actions rendered under logout (e.g. delete clinic). */
+  afterLogout?: ReactNode;
 }
 
 export function AccountSettingsCard({ showAvatar = true }: { showAvatar?: boolean }) {
@@ -151,6 +153,7 @@ export function SettingsPanel({
   showAccountCard = true,
   className,
   logoutClassName,
+  afterLogout,
 }: SettingsPanelProps) {
   const { t } = useTranslation('auth');
   const { t: tc } = useTranslation('common');
@@ -290,6 +293,8 @@ export function SettingsPanel({
           />
         </>
       ) : null}
+
+      {afterLogout ? <View className="gap-3">{afterLogout}</View> : null}
 
       <Text variant="caption" muted className="text-center">
         {tc('appName')} v1.0.3
