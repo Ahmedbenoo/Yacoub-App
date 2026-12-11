@@ -4,6 +4,7 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 export const asyncStoragePersister = createAsyncStoragePersister({
   storage: AsyncStorage,
   // v2 drops cached demo clinics/doctors that used to flash before the live API responded.
-  key: 'clinify-query-cache-v3',
+  // v4 drops any persisted fat Baby Clinic data URLs cached before pre-parse stripping.
+  key: 'clinify-query-cache-v4',
   throttleTime: 1000,
 });

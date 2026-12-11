@@ -42,9 +42,13 @@ function emptyClinicPage(filters: ClinicFilters = {}): PaginatedResponse<Clinic>
 
 /** Drop oversized inline images before they enter React Query / Image views. */
 function sanitizeClinic(clinic: Clinic): Clinic {
-  const photoUrls = (clinic.photoUrls ?? []).filter((url) => isSafeClinicPhotoUrl(url));
+  // Cap gallery size: even "safe" data URLs add up when several decode at once on low-RAM phones.
+  const photoUrls = (clinic.photoUrls ?? []).filter((url) => isSafeClinicPhotoUrl(url)).slice(0, 2);
   const logoUrl = isSafeClinicPhotoUrl(clinic.logoUrl) ? clinic.logoUrl : undefined;
-  if (photoUrls === clinic.photoUrls && logoUrl === clinic.logoUrl) return clinic;
+  const photosUnchanged =
+    photoUrls.length === (clinic.photoUrls?.length ?? 0) &&
+    photoUrls.every((url, index) => url === clinic.photoUrls?.[index]);
+  if (photosUnchanged && logoUrl === clinic.logoUrl) return clinic;
   return { ...clinic, photoUrls, logoUrl };
 }
 

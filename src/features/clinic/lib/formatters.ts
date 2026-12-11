@@ -3,8 +3,12 @@ import type { Clinic } from '@/shared/types/models';
 /** Marker the live API already accepts via replacePhotoUrl until removePhotoIndex is deployed. */
 export const DELETED_CLINIC_PHOTO = 'https://clinify.local/deleted-photo';
 
-/** Drop multi-MB data URLs that OOM Android when decoded into Image views. */
-export const MAX_SAFE_CLINIC_DATA_IMAGE_CHARS = 400_000;
+/**
+ * Drop oversized inline images before Android decodes them.
+ * Live Render still returns multi-MB Baby Clinic data URLs until the slim-server deploy lands;
+ * keep this under ~120KB so even "medium" gallery shots never reach Image / Hermes heaps.
+ */
+export const MAX_SAFE_CLINIC_DATA_IMAGE_CHARS = 120_000;
 
 export function isSafeClinicPhotoUrl(url: string | null | undefined): boolean {
   if (!url) return false;
@@ -15,6 +19,69 @@ export function isSafeClinicPhotoUrl(url: string | null | undefined): boolean {
 
 export function visibleClinicPhotos(urls?: string[]): string[] {
   return (urls ?? []).filter((url) => isSafeClinicPhotoUrl(url));
+}
+
+/**
+ * Strip fat `data:image/...` JSON string values from a raw HTTP body BEFORE JSON.parse.
+ * Post-parse sanitizing is too late: Axios/RN already materialised multi-MB strings and OOM'd.
+ */
+export function stripOversizedDataImagesFromJsonText(
+  text: string,
+  maxChars = MAX_SAFE_CLINIC_DATA_IMAGE_CHARS,
+): string {
+  if (!text || text.length < maxChars || !text.includes('data:image/')) return text;
+
+  const marker = '"data:image/';
+  const parts: string[] = [];
+  let cursor = 0;
+
+  while (cursor < text.length) {
+    const start = text.indexOf(marker, cursor);
+    if (start < 0) {
+      parts.push(text.slice(cursor));
+      break;
+    }
+
+    parts.push(text.slice(cursor, start));
+    const contentStart = start + 1; // skip opening quote
+    const endQuote = text.indexOf('"', contentStart);
+    if (endQuote < 0) {
+      parts.push(text.slice(start));
+      break;
+    }
+
+    const valueLength = endQuote - contentStart;
+    if (valueLength > maxChars) {
+      parts.push('""');
+    } else {
+      parts.push(text.slice(start, endQuote + 1));
+    }
+    cursor = endQuote + 1;
+  }
+
+  return parts.join('');
+}
+
+/** Deep-clean already-parsed payloads (fallback if a caller bypasses text transform). */
+export function stripOversizedDataImagesFromJsonValue<T>(
+  value: T,
+  maxChars = MAX_SAFE_CLINIC_DATA_IMAGE_CHARS,
+): T {
+  if (typeof value === 'string') {
+    if (value.startsWith('data:image/') && value.length > maxChars) return '' as T;
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => stripOversizedDataImagesFromJsonValue(item, maxChars)) as T;
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+      out[key] = stripOversizedDataImagesFromJsonValue(nested, maxChars);
+    }
+    return out as T;
+  }
+  return value;
 }
 
 function localized(locale: string, arabic: string | undefined, fallback: string): string {

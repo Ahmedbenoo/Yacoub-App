@@ -1,6 +1,11 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
 import { env } from '@/config/env';
+import {
+  MAX_SAFE_CLINIC_DATA_IMAGE_CHARS,
+  stripOversizedDataImagesFromJsonText,
+  stripOversizedDataImagesFromJsonValue,
+} from '@/features/clinic/lib/formatters';
 import { notifySessionExpired } from '@/shared/lib/auth-events';
 import { getActiveClinicId, getAuthToken, useAuthStore } from '@/shared/stores/auth-store';
 import type { ApiError } from '@/shared/types/models';
@@ -9,6 +14,28 @@ import { endpoints } from './endpoints';
 import { refreshAuthSession } from './refresh-token';
 
 let refreshPromise: Promise<string | null> | null = null;
+
+function parseApiJsonBody(data: unknown): unknown {
+  if (typeof data === 'string') {
+    if (!data) return data;
+    const trimmed = data.trim();
+    if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return data;
+    const cleaned = stripOversizedDataImagesFromJsonText(trimmed, MAX_SAFE_CLINIC_DATA_IMAGE_CHARS);
+    try {
+      return JSON.parse(cleaned);
+    } catch {
+      try {
+        return JSON.parse(trimmed);
+      } catch {
+        return data;
+      }
+    }
+  }
+  if (data && typeof data === 'object') {
+    return stripOversizedDataImagesFromJsonValue(data, MAX_SAFE_CLINIC_DATA_IMAGE_CHARS);
+  }
+  return data;
+}
 
 const AUTH_PATHS = [
   endpoints.auth.login,
@@ -31,10 +58,17 @@ function isAuthPath(url?: string): boolean {
 export const apiClient = axios.create({
   baseURL: env.apiUrl,
   timeout: 30000,
+  // Keep the body as text so we can strip multi-MB data URLs before JSON.parse (OOM on Android).
+  responseType: 'text',
+  transitional: {
+    forcedJSONParsing: false,
+    silentJSONParsing: false,
+  },
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
   },
+  transformResponse: [parseApiJsonBody],
 });
 
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
