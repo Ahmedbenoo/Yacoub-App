@@ -3,8 +3,18 @@ import type { Clinic } from '@/shared/types/models';
 /** Marker the live API already accepts via replacePhotoUrl until removePhotoIndex is deployed. */
 export const DELETED_CLINIC_PHOTO = 'https://clinify.local/deleted-photo';
 
+/** Drop multi-MB data URLs that OOM Android when decoded into Image views. */
+export const MAX_SAFE_CLINIC_DATA_IMAGE_CHARS = 400_000;
+
+export function isSafeClinicPhotoUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  if (url.includes('clinify.local/deleted-photo')) return false;
+  if (url.startsWith('data:') && url.length > MAX_SAFE_CLINIC_DATA_IMAGE_CHARS) return false;
+  return true;
+}
+
 export function visibleClinicPhotos(urls?: string[]): string[] {
-  return (urls ?? []).filter((url) => url && !url.includes('clinify.local/deleted-photo'));
+  return (urls ?? []).filter((url) => isSafeClinicPhotoUrl(url));
 }
 
 function localized(locale: string, arabic: string | undefined, fallback: string): string {

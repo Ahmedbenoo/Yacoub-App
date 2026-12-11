@@ -2,7 +2,15 @@ import { randomUUID } from 'node:crypto';
 
 import { clinicCoverList, defaultClinicCover, isDemoClinicId, isStockCoverUrl } from './clinic-covers.js';
 import { db } from './db.js';
-import { isStoredImageAvailable, publicStoredImageUrl, storeImage, writeSeedImage } from './files.js';
+import {
+  isOversizedDataImage,
+  isStoredImageAvailable,
+  MAX_CLINIC_DATA_IMAGE_CHARS,
+  MAX_LIST_DATA_IMAGE_CHARS,
+  publicStoredImageUrl,
+  storeImage,
+  writeSeedImage,
+} from './files.js';
 
 type ClinicRow = {
   id: string;
@@ -101,15 +109,33 @@ function readPhotos(value: string | null): string[] {
   }
 }
 
+type ClinicPhotoMode = 'list' | 'detail';
+
+function slimPhotoUrls(photos: string[], mode: ClinicPhotoMode): string[] {
+  const maxChars = mode === 'list' ? MAX_LIST_DATA_IMAGE_CHARS : MAX_CLINIC_DATA_IMAGE_CHARS;
+  const safe = photos.filter((url) => !isOversizedDataImage(url, maxChars));
+  if (mode === 'list') {
+    // Search/home must stay tiny: one cover at most, never multi-MB base64 galleries.
+    return safe.slice(0, 1);
+  }
+  return safe;
+}
+
 export function toPublicClinic(
   row: ClinicRow,
   baseUrl: string,
   stats?: { rating?: number; reviewCount?: number },
+  photoMode: ClinicPhotoMode = 'detail',
 ): PublicClinic {
-  const photos = readPhotos(row.photo_urls)
-    .map((url) => publicStoredImageUrl(baseUrl, url))
-    .filter((url): url is string => Boolean(url));
-  const logoUrl = publicStoredImageUrl(baseUrl, row.logo_url);
+  const photos = slimPhotoUrls(
+    readPhotos(row.photo_urls)
+      .map((url) => publicStoredImageUrl(baseUrl, url))
+      .filter((url): url is string => Boolean(url)),
+    photoMode,
+  );
+  const logoRaw = publicStoredImageUrl(baseUrl, row.logo_url);
+  const logoUrl =
+    logoRaw && !isOversizedDataImage(logoRaw, MAX_CLINIC_DATA_IMAGE_CHARS) ? logoRaw : undefined;
   return {
     id: row.id,
     clinicId: row.id,
@@ -173,9 +199,13 @@ async function ratingsByClinicIds(ids: string[]): Promise<Map<string, { rating: 
   return map;
 }
 
-async function toPublicClinics(rows: ClinicRow[], baseUrl: string): Promise<PublicClinic[]> {
+async function toPublicClinics(
+  rows: ClinicRow[],
+  baseUrl: string,
+  photoMode: ClinicPhotoMode = 'detail',
+): Promise<PublicClinic[]> {
   const stats = await ratingsByClinicIds(rows.map((row) => row.id));
-  return rows.map((row) => toPublicClinic(row, baseUrl, stats.get(row.id)));
+  return rows.map((row) => toPublicClinic(row, baseUrl, stats.get(row.id), photoMode));
 }
 
 export async function seedClinicDetails(): Promise<void> {
@@ -299,13 +329,14 @@ export async function listClinicsForUser(userId: string, baseUrl: string): Promi
      ORDER BY created_at`,
     [userId],
   );
-  return toPublicClinics(result.rows, baseUrl);
+  // Owner/admin switchers need the full gallery; patient search uses list mode instead.
+  return toPublicClinics(result.rows, baseUrl, 'detail');
 }
 
 export async function getClinic(id: string, baseUrl: string): Promise<PublicClinic> {
   const row = await clinicById(id);
   if (!row || !row.is_active) throw httpError(404, 'NOT_FOUND', 'Clinic not found');
-  const [clinic] = await toPublicClinics([row], baseUrl);
+  const [clinic] = await toPublicClinics([row], baseUrl, 'detail');
   return clinic;
 }
 
@@ -354,7 +385,7 @@ export async function searchClinics(
     [...params, limit, (page - 1) * limit],
   );
   return {
-    data: await toPublicClinics(result.rows, baseUrl),
+    data: await toPublicClinics(result.rows, baseUrl, 'list'),
     meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
   };
 }
@@ -482,9 +513,17 @@ export async function ensureClinicPhotos(): Promise<void> {
       continue;
     }
     const owned = photos.filter((url) => !isStockCoverUrl(url));
-    const readable = owned.filter((url) => isStoredImageAvailable(url));
-    const nextPhotos = readable.length === owned.length ? owned : readable;
-    if (nextPhotos.length === photos.length && owned.length === photos.length) continue;
+    const readable = owned.filter(
+      (url) => isStoredImageAvailable(url) && !isOversizedDataImage(url, MAX_CLINIC_DATA_IMAGE_CHARS),
+    );
+    const nextPhotos = readable;
+    if (
+      nextPhotos.length === photos.length &&
+      owned.length === photos.length &&
+      photos.every((url, index) => url === nextPhotos[index])
+    ) {
+      continue;
+    }
     await db.query('UPDATE clinics SET photo_urls = $2, updated_at = now() WHERE id = $1', [
       row.id,
       JSON.stringify(nextPhotos),
@@ -495,7 +534,10 @@ export async function ensureClinicPhotos(): Promise<void> {
     'SELECT id, logo_url FROM clinics WHERE logo_url IS NOT NULL',
   );
   for (const row of withLogo.rows) {
-    if (!row.logo_url?.trim() || isStoredImageAvailable(row.logo_url)) continue;
+    if (!row.logo_url?.trim()) continue;
+    if (isStoredImageAvailable(row.logo_url) && !isOversizedDataImage(row.logo_url, MAX_CLINIC_DATA_IMAGE_CHARS)) {
+      continue;
+    }
     await db.query('UPDATE clinics SET logo_url = NULL, updated_at = now() WHERE id = $1', [row.id]);
   }
   await db.query(

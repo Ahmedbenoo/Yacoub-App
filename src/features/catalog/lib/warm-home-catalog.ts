@@ -3,7 +3,9 @@ import { doctorsService } from '@/features/catalog/doctors/services/doctors.serv
 import { queryClient } from '@/shared/lib/query-client';
 import { queryKeys } from '@/shared/api/query-keys';
 
-const CLINICS_KEY = queryKeys.clinics.search({});
+// Must match DoctorSearchScreen / home clinic list filters or the warm cache misses.
+const CLINICS_FILTERS = { limit: 50 };
+const CLINICS_KEY = queryKeys.clinics.search(CLINICS_FILTERS);
 const DOCTORS_KEY = queryKeys.doctors.list({ allClinics: true });
 
 export async function warmHomeCatalog(): Promise<void> {
@@ -12,7 +14,7 @@ export async function warmHomeCatalog(): Promise<void> {
 
   const clinics = queryClient.prefetchQuery({
     queryKey: CLINICS_KEY,
-    queryFn: () => clinicsService.search({}),
+    queryFn: () => clinicsService.search(CLINICS_FILTERS),
     staleTime: 1000 * 60 * 5,
   });
   const doctors = queryClient.prefetchQuery({

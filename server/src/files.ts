@@ -84,6 +84,24 @@ export function isDataImageReadable(stored: string): boolean {
   }
 }
 
+/** Render keeps clinic images as data URLs in Postgres; cap them so catalog JSON stays phone-safe. */
+export const MAX_CLINIC_DATA_IMAGE_CHARS = 400_000;
+/** List/search payloads only keep tiny inline thumbs (or http/uploads paths). */
+export const MAX_LIST_DATA_IMAGE_CHARS = 100_000;
+
+export function isDataImageUrl(value: string | null | undefined): boolean {
+  return Boolean(value?.trim().startsWith('data:'));
+}
+
+export function isOversizedDataImage(
+  value: string | null | undefined,
+  maxChars = MAX_CLINIC_DATA_IMAGE_CHARS,
+): boolean {
+  const trimmed = value?.trim();
+  if (!trimmed || !trimmed.startsWith('data:')) return false;
+  return trimmed.length > maxChars;
+}
+
 export function storeImage(value: string, folder: string): string {
   const trimmed = value.trim();
   if (!trimmed) throw httpError(400, 'VALIDATION_ERROR', 'Image is required');
@@ -106,6 +124,10 @@ export function storeImage(value: string, folder: string): string {
     throw httpError(400, 'VALIDATION_ERROR', 'Image is too large');
   }
   if (process.env.DATABASE_URL?.trim()) {
+    // Clinic/doctor galleries ride inside list JSON; refuse multi-MB data URLs that OOM phones.
+    if (folder.startsWith('clinics/') && trimmed.length > MAX_CLINIC_DATA_IMAGE_CHARS) {
+      throw httpError(400, 'VALIDATION_ERROR', 'Image is too large; compress it before upload');
+    }
     return trimmed;
   }
   return writeUpload(folder, `${randomUUID()}.${extensionFor(encoded[1])}`, body);

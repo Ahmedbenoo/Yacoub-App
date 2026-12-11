@@ -12,8 +12,9 @@ export function useClinicsSearchQuery(filters: ClinicFilters = {}) {
     queryFn: () => clinicsService.search(filters),
     // Never flash demo clinics while the live API is loading.
     placeholderData: env.useMockApi ? () => searchClinicsSync({ ...filters, limit: 50 }) : undefined,
-    staleTime: 0,
-    refetchOnMount: 'always',
+    // Persist + warm catalog should paint immediately; refresh in the background.
+    staleTime: 1000 * 60 * 5,
+    refetchOnMount: true,
     retry: 1,
   });
 }

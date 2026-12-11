@@ -13,6 +13,7 @@ import {
 import { mockDoctorsService } from '@/shared/api/mock/doctors.mock';
 import { endpoints } from '@/shared/api/endpoints';
 import { queryKeys } from '@/shared/api/query-keys';
+import { isSafeClinicPhotoUrl } from '@/features/clinic/lib/formatters';
 import { queryClient } from '@/shared/lib/query-client';
 import { getAuthToken } from '@/shared/stores';
 import { UserRole } from '@/shared/types/enums';
@@ -37,6 +38,18 @@ function emptyClinicPage(filters: ClinicFilters = {}): PaginatedResponse<Clinic>
   const page = filters.page ?? 1;
   const limit = filters.limit ?? 20;
   return { data: [], meta: { page, limit, total: 0, totalPages: 1 } };
+}
+
+/** Drop oversized inline images before they enter React Query / Image views. */
+function sanitizeClinic(clinic: Clinic): Clinic {
+  const photoUrls = (clinic.photoUrls ?? []).filter((url) => isSafeClinicPhotoUrl(url));
+  const logoUrl = isSafeClinicPhotoUrl(clinic.logoUrl) ? clinic.logoUrl : undefined;
+  if (photoUrls === clinic.photoUrls && logoUrl === clinic.logoUrl) return clinic;
+  return { ...clinic, photoUrls, logoUrl };
+}
+
+function sanitizeClinicPage(page: PaginatedResponse<Clinic>): PaginatedResponse<Clinic> {
+  return { ...page, data: page.data.map(sanitizeClinic) };
 }
 
 function mergeLabAndRadiologyCatalog(page: PaginatedResponse<Clinic>): PaginatedResponse<Clinic> {
@@ -78,7 +91,7 @@ export const clinicsService = {
     const response = await apiClient.get<ApiResponse<Clinic[]>>(endpoints.clinics.list, {
       timeout: CLINIC_REQUEST_TIMEOUT_MS,
     });
-    return response.data.data ?? [];
+    return (response.data.data ?? []).map(sanitizeClinic);
   },
 
   search: async (filters: ClinicFilters = {}): Promise<PaginatedResponse<Clinic>> => {
@@ -89,12 +102,12 @@ export const clinicsService = {
     );
     const payload = response.data.data;
     if (Array.isArray(payload)) {
-      return {
+      return sanitizeClinicPage({
         data: payload,
         meta: { page: 1, limit: payload.length, total: payload.length, totalPages: 1 },
-      };
+      });
     }
-    if (payload?.data) return payload;
+    if (payload?.data) return sanitizeClinicPage(payload);
     return emptyClinicPage(filters);
   },
 
@@ -110,7 +123,7 @@ export const clinicsService = {
       const response = await apiClient.get<ApiResponse<Clinic>>(endpoints.clinics.detail(id), {
         timeout: CLINIC_REQUEST_TIMEOUT_MS,
       });
-      return response.data.data ?? null;
+      return response.data.data ? sanitizeClinic(response.data.data) : null;
     } catch (error) {
       if (normalizeApiError(error).code === 'NOT_FOUND') return null;
       throw error;
@@ -160,7 +173,7 @@ export const clinicsService = {
   ): Promise<Clinic> => {
     if (!usesRealClinicApi()) return updateClinicListing(clinicId, patch);
     const response = await apiClient.patch<ApiResponse<Clinic>>(endpoints.clinics.detail(clinicId), patch);
-    return response.data.data;
+    return sanitizeClinic(response.data.data!);
   },
 
   setLogo: async (clinicId: string, logoUrl: string): Promise<Clinic> => {
@@ -168,12 +181,12 @@ export const clinicsService = {
     const response = await apiClient.patch<ApiResponse<Clinic>>(endpoints.clinics.detail(clinicId), {
       logoUrl,
     });
-    return response.data.data;
+    return sanitizeClinic(response.data.data!);
   },
 
   addClinic: async (ownerUserId: string, payload: AddOwnerClinicPayload): Promise<Clinic> => {
     if (!usesRealClinicApi()) return ownerRegistrationMock.addClinic(ownerUserId, payload);
     const response = await apiClient.post<ApiResponse<Clinic>>(endpoints.clinics.list, payload);
-    return response.data.data;
+    return sanitizeClinic(response.data.data!);
   },
 };
