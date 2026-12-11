@@ -43,9 +43,17 @@
     "shareHint": "من سعر الكشف. الباقي للعيادة.",
     "branch": "الفرع",
     "experience": "الخبرة",
+    "yearsExperience": "سنين الخبرة",
+    "yearsExperiencePlaceholder": "مثال: 10",
     "years": "{{years}} سنوات",
     "languages": "اللغات",
-    "languagesHint": "اللغات (مفصولة بفاصلة)",
+    "languagesHint": "اللغات",
+    "languagesPlaceholder": "اختار اللغات",
+    "languageOptions": {
+      "Arabic": "العربية",
+      "English": "الإنجليزية",
+      "French": "الفرنسية"
+    },
     "specialtyLabel": "التخصص",
     "specialtyPlaceholder": "اختر التخصص",
     "schedule": "إدارة الجدول",

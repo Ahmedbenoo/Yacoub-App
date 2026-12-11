@@ -430,6 +430,10 @@ export const mockDoctorsService = {
       branchId: branch?.id ?? mockDoctors[index].branchId,
       branchName: payload.branchName,
       languages: payload.languages,
+      yearsExperience:
+        payload.yearsExperience == null
+          ? mockDoctors[index].yearsExperience
+          : Math.min(60, Math.max(0, Math.round(payload.yearsExperience))),
       avatarUrl: payload.avatarUrl ?? mockDoctors[index].avatarUrl,
       sharePercent:
         payload.sharePercent == null
@@ -529,7 +533,7 @@ export const mockDoctorsService = {
       bio: payload.bio,
       rating: 0,
       reviewCount: 0,
-      yearsExperience: 0,
+      yearsExperience: payload.yearsExperience ?? 0,
       branchId: branch?.id ?? clinicId,
       branchName: payload.branchName || clinic?.name || 'Clinic',
       languages: payload.languages.length ? payload.languages : ['Arabic'],

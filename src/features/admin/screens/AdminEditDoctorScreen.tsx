@@ -4,10 +4,14 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 
-import { useBranchOptions, useSpecialtyOptions, useUpdateDoctorMutation } from '@/features/admin/hooks';
+import {
+  useBranchOptions,
+  useLanguageOptions,
+  useSpecialtyOptions,
+  useUpdateDoctorMutation,
+} from '@/features/admin/hooks';
 import { getBranchByName, resolveBranchName } from '@/features/admin/lib/branches';
 import {
-  parseCommaList,
   updateDoctorSchema,
   type UpdateDoctorFormData,
 } from '@/features/admin/schemas/admin.schemas';
@@ -17,6 +21,7 @@ import { Screen } from '@/shared/components/layout/Screen';
 import { Button } from '@/shared/components/ui/Button';
 import { Card } from '@/shared/components/ui/Card';
 import { FormInput } from '@/shared/components/form/FormInput';
+import { FormMultiSelect } from '@/shared/components/form/FormMultiSelect';
 import { FormSelect } from '@/shared/components/form/FormSelect';
 import { ErrorState } from '@/shared/components/feedback/ErrorState';
 import { Spinner } from '@/shared/components/feedback/Spinner';
@@ -27,6 +32,7 @@ export function AdminEditDoctorScreen() {
   const { t } = useTranslation('admin');
   const branchOptions = useBranchOptions();
   const specialtyOptions = useSpecialtyOptions();
+  const languageOptions = useLanguageOptions();
   const { data: doctor, isLoading, isError, refetch } = useDoctorDetailQuery(id ?? '');
   const updateDoctor = useUpdateDoctorMutation();
 
@@ -38,7 +44,8 @@ export function AdminEditDoctorScreen() {
           phone: doctor.phone ?? '',
           bio: doctor.bio ?? '',
           branchId: getBranchByName(doctor.branchName)?.id ?? '',
-          languages: doctor.languages.join(', '),
+          languages: doctor.languages,
+          yearsExperience: String(doctor.yearsExperience ?? 0),
           sharePercent: String(doctor.sharePercent ?? 60),
         }
       : undefined,
@@ -70,7 +77,8 @@ export function AdminEditDoctorScreen() {
           phone: data.phone?.trim() || undefined,
           bio: data.bio?.trim() || undefined,
           branchName: resolveBranchName(data.branchId),
-          languages: parseCommaList(data.languages),
+          languages: data.languages,
+          yearsExperience: Number(data.yearsExperience),
           sharePercent: Number(data.sharePercent),
         },
       },
@@ -100,7 +108,20 @@ export function AdminEditDoctorScreen() {
             placeholder={t('branches.placeholder')}
             options={branchOptions}
           />
-          <FormInput control={control} name="languages" label={t('doctors.languagesHint')} />
+          <FormMultiSelect
+            control={control}
+            name="languages"
+            label={t('doctors.languages')}
+            placeholder={t('doctors.languagesPlaceholder')}
+            options={languageOptions}
+          />
+          <FormInput
+            control={control}
+            name="yearsExperience"
+            label={t('doctors.yearsExperience')}
+            placeholder={t('doctors.yearsExperiencePlaceholder')}
+            keyboardType="number-pad"
+          />
           <FormInput
             control={control}
             name="sharePercent"

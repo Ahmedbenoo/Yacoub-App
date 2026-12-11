@@ -5,11 +5,15 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 
-import { useBranchOptions, useCreateDoctorMutation, useSpecialtyOptions } from '@/features/admin/hooks';
+import {
+  useBranchOptions,
+  useCreateDoctorMutation,
+  useLanguageOptions,
+  useSpecialtyOptions,
+} from '@/features/admin/hooks';
 import { resolveBranchName } from '@/features/admin/lib/branches';
 import {
   createDoctorSchema,
-  parseCommaList,
   type CreateDoctorFormData,
 } from '@/features/admin/schemas/admin.schemas';
 import { formatSpecialty } from '@/features/patient/lib/formatters';
@@ -20,6 +24,7 @@ import { Button } from '@/shared/components/ui/Button';
 import { Card } from '@/shared/components/ui/Card';
 import { Text } from '@/shared/components/ui/Text';
 import { FormInput } from '@/shared/components/form/FormInput';
+import { FormMultiSelect } from '@/shared/components/form/FormMultiSelect';
 import { FormSelect } from '@/shared/components/form/FormSelect';
 import { StaffAccessSentCard } from '@/features/admin/components/StaffAccessSentCard';
 import { formatPhoneForDisplay, phoneToStaffEmail } from '@/shared/lib/phone';
@@ -31,6 +36,7 @@ export function AdminCreateDoctorScreen() {
   const { t: tPatient } = useTranslation('patient');
   const branchOptions = useBranchOptions();
   const specialtyOptions = useSpecialtyOptions();
+  const languageOptions = useLanguageOptions();
   const createDoctor = useCreateDoctorMutation();
   const { data: clinic } = useActiveClinicQuery();
   const lockedSpecialty = clinic?.specialty;
@@ -51,7 +57,8 @@ export function AdminCreateDoctorScreen() {
       password: '',
       specialty: lockedSpecialty ?? '',
       branchId: '',
-      languages: '',
+      languages: ['Arabic'],
+      yearsExperience: '',
       bio: '',
     },
   });
@@ -73,7 +80,8 @@ export function AdminCreateDoctorScreen() {
         password,
         specialty,
         branchName: lockedSpecialty ? clinic?.name ?? specialty : resolveBranchName(data.branchId || ''),
-        languages: parseCommaList(data.languages),
+        languages: data.languages,
+        yearsExperience: Number(data.yearsExperience),
         bio: data.bio?.trim() || undefined,
       },
       {
@@ -172,7 +180,20 @@ export function AdminCreateDoctorScreen() {
               options={branchOptions}
             />
           )}
-          <FormInput control={control} name="languages" label={t('doctors.languagesHint')} />
+          <FormMultiSelect
+            control={control}
+            name="languages"
+            label={t('doctors.languages')}
+            placeholder={t('doctors.languagesPlaceholder')}
+            options={languageOptions}
+          />
+          <FormInput
+            control={control}
+            name="yearsExperience"
+            label={t('doctors.yearsExperience')}
+            placeholder={t('doctors.yearsExperiencePlaceholder')}
+            keyboardType="number-pad"
+          />
           <FormInput control={control} name="bio" label={t('doctors.about')} />
         </Card>
 
