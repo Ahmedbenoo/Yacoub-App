@@ -58,7 +58,7 @@ if (Test-Path $generatedJs) {
 Get-ChildItem $metroTmp -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
 Set-Location "$shortRoot\android"
-& .\gradlew.bat assembleRelease --no-daemon "-PreactNativeArchitectures=arm64-v8a"
+& .\gradlew.bat assembleRelease --no-daemon --max-workers=1 "-Dorg.gradle.parallel=false" "-PreactNativeArchitectures=arm64-v8a" "-Pandroid.enableMinifyInReleaseBuilds=false" "-Pandroid.enableShrinkResourcesInReleaseBuilds=false"
 if ($LASTEXITCODE -ne 0) {
   throw "Gradle assembleRelease failed with exit code $LASTEXITCODE"
 }
