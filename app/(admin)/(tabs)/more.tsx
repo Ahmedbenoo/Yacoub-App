@@ -53,26 +53,32 @@ export default function AdminMoreScreen() {
         {t('tabs.more')}
       </Text>
       <ClinicRulesPanel />
-      <View className="mt-8 gap-3">
-        {canAddClinic ? (
+      {canAddClinic ? (
+        <View className="mt-8">
           <Button
             title={t('clinic.add')}
             variant="outline"
             fullWidth
             onPress={() => router.push('/(admin)/clinic/create')}
           />
-        ) : null}
-        {activeClinicId ? (
-          <Button
-            title={t('clinic.delete')}
-            variant="danger"
-            fullWidth
-            loading={removeClinic.isPending}
-            onPress={askDelete}
-          />
-        ) : null}
-      </View>
-      <SettingsPanel showAccountCard={false} className="gap-3 pt-0 pb-4" logoutClassName="mt-3" />
+        </View>
+      ) : null}
+      <SettingsPanel
+        showAccountCard={false}
+        className="gap-3 pt-0 pb-4"
+        logoutClassName="mt-3"
+        beforeLogout={
+          activeClinicId ? (
+            <Button
+              title={t('clinic.delete')}
+              variant="danger"
+              fullWidth
+              loading={removeClinic.isPending}
+              onPress={askDelete}
+            />
+          ) : null
+        }
+      />
     </Screen>
   );
 }

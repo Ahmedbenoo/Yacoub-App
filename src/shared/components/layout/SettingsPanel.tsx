@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +25,8 @@ interface SettingsPanelProps {
   showAccountCard?: boolean;
   className?: string;
   logoutClassName?: string;
+  /** Danger / destructive actions shown just above logout. */
+  beforeLogout?: ReactNode;
 }
 
 export function AccountSettingsCard({ showAvatar = true }: { showAvatar?: boolean }) {
@@ -151,6 +153,7 @@ export function SettingsPanel({
   showAccountCard = true,
   className,
   logoutClassName,
+  beforeLogout,
 }: SettingsPanelProps) {
   const { t } = useTranslation('auth');
   const { t: tc } = useTranslation('common');
@@ -254,11 +257,14 @@ export function SettingsPanel({
         href={getSettingsPageHref(activeRole, 'terms-of-use')}
       />
 
+      {beforeLogout ? <View className="mt-8 gap-3">{beforeLogout}</View> : null}
+
       <Pressable
         onPress={() => logoutMutation.mutate()}
         disabled={logoutMutation.isPending}
         className={cn(
-          'mt-8 items-center justify-center rounded-xl bg-status-error/10 py-4 active:opacity-80',
+          'items-center justify-center rounded-xl bg-status-error/10 py-4 active:opacity-80',
+          !beforeLogout && 'mt-8',
           logoutClassName,
         )}
       >
