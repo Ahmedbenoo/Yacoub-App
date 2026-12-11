@@ -27,6 +27,7 @@ import { FormInput } from '@/shared/components/form/FormInput';
 import { FormMultiSelect } from '@/shared/components/form/FormMultiSelect';
 import { FormSelect } from '@/shared/components/form/FormSelect';
 import { StaffAccessSentCard } from '@/features/admin/components/StaffAccessSentCard';
+import { encodeLanguagesWithYears } from '@/shared/lib/doctor-experience';
 import { formatPhoneForDisplay, phoneToStaffEmail } from '@/shared/lib/phone';
 import { buildStaffWelcomeMessage } from '@/shared/lib/staff-welcome';
 import { getAdminDoctorHref } from '@/shared/navigation/routes';
@@ -80,7 +81,7 @@ export function AdminCreateDoctorScreen() {
         password,
         specialty,
         branchName: lockedSpecialty ? clinic?.name ?? specialty : resolveBranchName(data.branchId || ''),
-        languages: data.languages,
+        languages: encodeLanguagesWithYears(data.languages, Number(data.yearsExperience)),
         yearsExperience: Number(data.yearsExperience),
         bio: data.bio?.trim() || undefined,
       },

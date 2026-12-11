@@ -4,6 +4,7 @@ import { getMockDoctorById, mockDoctorsService } from '@/shared/api/mock/doctors
 import { endpoints } from '@/shared/api/endpoints';
 import { queryKeys } from '@/shared/api/query-keys';
 import { HOME_VISIT_CATALOG_DOCTORS } from '@/features/patient/lib/home-visit-doctors';
+import { normalizeDoctorList, normalizeDoctorProfile } from '@/shared/lib/doctor-experience';
 import { queryClient } from '@/shared/lib/query-client';
 import { getAuthToken } from '@/shared/stores';
 import type { ApiResponse, PaginatedResponse } from '@/shared/types/models';
@@ -31,35 +32,42 @@ export const doctorsService = {
   list: async (filters: DoctorFilters = {}): Promise<PaginatedResponse<DoctorProfile>> => {
     const token = getAuthToken();
     const useMock = env.useMockApi && (!token || token.startsWith('mock-'));
-    if (useMock) return mockDoctorsService.list(filters);
+    if (useMock) {
+      const mock = await mockDoctorsService.list(filters);
+      return { ...mock, data: normalizeDoctorList(mock.data) };
+    }
     try {
       const response = await apiClient.get<ApiResponse<PaginatedResponse<DoctorProfile>>>(
         endpoints.doctors.list,
-        { params: filters, timeout: 4000 },
+        { params: filters, timeout: 60_000 },
       );
       const payload = response.data.data;
-      if (payload?.data?.length) return payload;
-      return mockDoctorsService.list(filters);
+      if (payload?.data?.length) {
+        return { ...payload, data: normalizeDoctorList(payload.data) };
+      }
+      const mock = await mockDoctorsService.list(filters);
+      return { ...mock, data: normalizeDoctorList(mock.data) };
     } catch {
-      return mockDoctorsService.list(filters);
+      const mock = await mockDoctorsService.list(filters);
+      return { ...mock, data: normalizeDoctorList(mock.data) };
     }
   },
 
   getById: async (id: string): Promise<DoctorProfile> => {
     const local = peekCachedDoctor(id);
-    if (local) return local;
+    if (local) return normalizeDoctorProfile(local);
     const token = getAuthToken();
     const useMock = env.useMockApi && (!token || token.startsWith('mock-'));
     if (useMock) {
-      return mockDoctorsService.getById(id);
+      return normalizeDoctorProfile(await mockDoctorsService.getById(id));
     }
     try {
       const response = await apiClient.get<ApiResponse<DoctorProfile>>(endpoints.doctors.detail(id), {
-        timeout: 4000,
+        timeout: 60_000,
       });
-      return response.data.data;
+      return normalizeDoctorProfile(response.data.data);
     } catch {
-      return mockDoctorsService.getById(id);
+      return normalizeDoctorProfile(await mockDoctorsService.getById(id));
     }
   },
 

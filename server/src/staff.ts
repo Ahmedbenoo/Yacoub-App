@@ -3,6 +3,12 @@ import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 
 import { db } from './db.js';
+import {
+  encodeLanguagesWithYears,
+  readYearsFromLanguages,
+  resolveYearsExperience,
+  stripYearsLanguageTag,
+} from './doctor-experience.js';
 import { deliverWhatsApp, digitsPhone } from './whatsapp.js';
 
 function httpError(status: number, code: string, message: string): Error {
@@ -162,6 +168,13 @@ type DoctorRow = {
 };
 
 function toDoctor(row: DoctorRow) {
+  const rawLanguages = (() => {
+    try {
+      return JSON.parse(row.languages) as string[];
+    } catch {
+      return [] as string[];
+    }
+  })();
   return {
     id: row.id,
     clinicId: row.clinic_id,
@@ -173,10 +186,10 @@ function toDoctor(row: DoctorRow) {
     bio: row.bio ?? undefined,
     rating: Number(row.rating),
     reviewCount: row.review_count,
-    yearsExperience: row.years_experience,
+    yearsExperience: resolveYearsExperience(Number(row.years_experience) || 0, rawLanguages),
     branchId: row.branch_id,
     branchName: row.branch_name,
-    languages: JSON.parse(row.languages) as string[],
+    languages: stripYearsLanguageTag(rawLanguages),
     sharePercent: row.share_percent ?? undefined,
     isActive: row.is_active,
     avatarUrl: row.avatar_url ?? undefined,
@@ -242,9 +255,12 @@ export async function createDoctor(
     userId,
     clinicId,
   ]);
-  const languages = input.languages.length ? input.languages : ['Arabic'];
   const yearsExperience =
     input.yearsExperience == null ? 0 : Math.min(60, Math.max(0, Math.round(input.yearsExperience)));
+  const languages = encodeLanguagesWithYears(
+    input.languages.length ? input.languages : ['Arabic'],
+    yearsExperience,
+  );
   await db.query(
     `INSERT INTO doctors (
        id, user_id, clinic_id, first_name, last_name, email, phone, specialty, bio,
@@ -474,8 +490,9 @@ export async function updateDoctor(
   const share = input.sharePercent == null ? null : Math.min(100, Math.max(0, Math.round(input.sharePercent)));
   const years =
     input.yearsExperience == null
-      ? null
+      ? readYearsFromLanguages(input.languages, 0)
       : Math.min(60, Math.max(0, Math.round(input.yearsExperience)));
+  const languages = encodeLanguagesWithYears(input.languages, years);
   const avatar = input.avatarUrl?.trim() ? input.avatarUrl.trim() : null;
   const result = await db.query<DoctorRow>(
     `UPDATE doctors
@@ -490,7 +507,7 @@ export async function updateDoctor(
       phone,
       input.bio?.trim() || null,
       input.branchName,
-      JSON.stringify(input.languages),
+      JSON.stringify(languages),
       share,
       clinicId,
       avatar,

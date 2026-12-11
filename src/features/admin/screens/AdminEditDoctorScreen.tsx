@@ -16,6 +16,7 @@ import {
   type UpdateDoctorFormData,
 } from '@/features/admin/schemas/admin.schemas';
 import { useDoctorDetailQuery } from '@/features/catalog/doctors/hooks/useDoctorsQueries';
+import { useActiveClinicQuery } from '@/features/clinic/hooks';
 import { Header } from '@/shared/components/layout/Header';
 import { Screen } from '@/shared/components/layout/Screen';
 import { Button } from '@/shared/components/ui/Button';
@@ -25,6 +26,7 @@ import { FormMultiSelect } from '@/shared/components/form/FormMultiSelect';
 import { FormSelect } from '@/shared/components/form/FormSelect';
 import { ErrorState } from '@/shared/components/feedback/ErrorState';
 import { Spinner } from '@/shared/components/feedback/Spinner';
+import { encodeLanguagesWithYears } from '@/shared/lib/doctor-experience';
 import { useRouteIdParam } from '@/shared/navigation/routes';
 
 export function AdminEditDoctorScreen() {
@@ -34,13 +36,15 @@ export function AdminEditDoctorScreen() {
   const specialtyOptions = useSpecialtyOptions();
   const languageOptions = useLanguageOptions();
   const { data: doctor, isLoading, isError, refetch } = useDoctorDetailQuery(id ?? '');
+  const { data: clinic } = useActiveClinicQuery();
   const updateDoctor = useUpdateDoctorMutation();
+  const resolvedSpecialty = doctor?.specialty?.trim() || clinic?.specialty || '';
 
   const { control, handleSubmit } = useForm<UpdateDoctorFormData>({
     resolver: zodResolver(updateDoctorSchema),
     values: doctor
       ? {
-          specialty: doctor.specialty,
+          specialty: resolvedSpecialty,
           phone: doctor.phone ?? '',
           bio: doctor.bio ?? '',
           branchId: getBranchByName(doctor.branchName)?.id ?? '',
@@ -73,11 +77,11 @@ export function AdminEditDoctorScreen() {
       {
         id: doctor.id,
         payload: {
-          specialty: data.specialty,
+          specialty: data.specialty.trim() || clinic?.specialty || resolvedSpecialty,
           phone: data.phone?.trim() || undefined,
           bio: data.bio?.trim() || undefined,
           branchName: resolveBranchName(data.branchId),
-          languages: data.languages,
+          languages: encodeLanguagesWithYears(data.languages, Number(data.yearsExperience)),
           yearsExperience: Number(data.yearsExperience),
           sharePercent: Number(data.sharePercent),
         },
