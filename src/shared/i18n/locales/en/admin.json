@@ -183,7 +183,7 @@
     "city": "City",
     "street": "Address",
     "locationUrl": "Location link (optional)",
-    "add": "Add a clinic to the center",
+    "add": "Add branch",
     "addSecretary": "Add secretary",
     "delete": "Delete clinic",
     "deleteTitle": "Delete clinic",

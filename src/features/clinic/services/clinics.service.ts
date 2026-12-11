@@ -123,8 +123,10 @@ export const clinicsService = {
   },
 
   ownerHasCenter: (userId: string): boolean => {
+    if (!userId) return false;
     if (env.useMockApi) return ownerHasCenter(userId);
-    return false;
+    // Live: allow opening add-branch; API enforces ownership.
+    return true;
   },
 
   listPending: async (ownerUserId: string): Promise<Clinic[]> => {
