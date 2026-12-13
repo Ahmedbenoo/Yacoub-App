@@ -87,20 +87,6 @@ export function ClinicStatsGrid({ stats }: ClinicStatsGridProps) {
   return (
     <View className="flex-row flex-wrap gap-2">
       <StatTile
-        icon="doctors"
-        label={t('stats.doctors')}
-        value={stats.doctorsCount}
-        tone="primary"
-        onPress={() => router.push('/(admin)/(tabs)/doctors' as never)}
-      />
-      <StatTile
-        icon="patients"
-        label={t('stats.patients')}
-        value={stats.patientsCount}
-        tone="primary"
-        onPress={() => router.push('/(admin)/(tabs)/patients' as never)}
-      />
-      <StatTile
         icon="calendar"
         label={t('stats.today')}
         value={stats.appointmentsToday}
@@ -112,7 +98,6 @@ export function ClinicStatsGrid({ stats }: ClinicStatsGridProps) {
         label={t('stats.completed')}
         value={stats.completedThisMonth}
         tone="success"
-        wide
         onPress={() => openAppointments('completed')}
       />
     </View>
