@@ -25,6 +25,11 @@ import {
   getParticipantName,
   getRescheduleOptions,
 } from '@/features/appointments/lib/formatters';
+import { useClinicDetailQuery } from '@/features/catalog/clinics/hooks/useClinicsQueries';
+import {
+  getClinicAddressLine,
+  getClinicStreet,
+} from '@/features/clinic/lib/formatters';
 import { formatDisplayDateTime } from '@/shared/lib/datetime';
 import { useStartVisitMutation } from '@/features/doctor/hooks';
 import { patientsService } from '@/features/patients/services/patients.service';
@@ -65,6 +70,7 @@ export function AppointmentDetailScreen({ viewerRole }: AppointmentDetailScreenP
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
   const { data: appointment, isLoading, isError, refetch } = useAppointmentDetailQuery(id ?? '');
+  const clinicQuery = useClinicDetailQuery(appointment?.clinicId ?? '');
   const cancelMutation = useCancelAppointmentMutation();
   const confirmMutation = useConfirmAppointmentMutation();
   const noShowMutation = useNoShowAppointmentMutation();
@@ -89,6 +95,13 @@ export function AppointmentDetailScreen({ viewerRole }: AppointmentDetailScreenP
       </Screen>
     );
   }
+
+  const clinic = clinicQuery.data;
+  const branchAddress = clinic
+    ? [getClinicStreet(clinic, locale), getClinicAddressLine(clinic, locale)]
+        .filter(Boolean)
+        .join(locale === 'ar' ? '، ' : ', ')
+    : '';
 
   const isDoctor = viewerRole === UserRole.DOCTOR;
   const isPatient = viewerRole === UserRole.PATIENT;
@@ -194,7 +207,11 @@ export function AppointmentDetailScreen({ viewerRole }: AppointmentDetailScreenP
               label={t('dateTime')}
               value={formatDisplayDateTime(appointment.scheduledAt, locale)}
             />
-            <ProfileInfoRow label={t('branch')} value={appointment.branchName} />
+            <ProfileInfoRow
+              label={t('branch')}
+              value={appointment.branchName}
+              detail={branchAddress || undefined}
+            />
             <ProfileInfoRow
               label={t('duration')}
               value={t('minutes', { count: appointment.durationMinutes })}
