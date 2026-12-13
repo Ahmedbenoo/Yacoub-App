@@ -11,6 +11,7 @@
     "title": "Admin Dashboard",
     "welcome": "Welcome, {{name}}",
     "upcomingAppointments": "Upcoming Appointments",
+    "todayAppointments": "Today's appointments",
     "viewAll": "View all"
   },
   "stats": {

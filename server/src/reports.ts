@@ -1,3 +1,4 @@
+import { expireOverdueAppointments } from './appointments.js';
 import { db } from './db.js';
 import { isSameClinicDay, isSameClinicMonth, isSameClinicYear } from './clinic-time.js';
 
@@ -206,6 +207,7 @@ async function buildReport(clinicId: string, kind: ReportPeriod): Promise<Clinic
 
 export async function clinicStats(userId: string, clinicId: string): Promise<ClinicStats> {
   await requireAdmin(userId, clinicId);
+  await expireOverdueAppointments();
   const now = new Date();
   const [doctors, patients, appointments] = await Promise.all([
     db.query<{ total: number }>('SELECT count(*)::int AS total FROM doctors WHERE clinic_id = $1 AND is_active = true', [clinicId]),
@@ -220,7 +222,13 @@ export async function clinicStats(userId: string, clinicId: string): Promise<Cli
   return {
     doctorsCount: Number(doctors.rows[0]?.total ?? 0),
     patientsCount: Number(patients.rows[0]?.total ?? 0),
-    appointmentsToday: appointments.filter((row) => isSameDay(row.scheduled_at, now)).length,
+    appointmentsToday: appointments.filter(
+      (row) =>
+        isSameDay(row.scheduled_at, now) &&
+        row.status !== 'cancelled' &&
+        row.status !== 'completed' &&
+        row.status !== 'no_show',
+    ).length,
     appointmentsPending: upcomingPending,
     completedThisMonth: appointments.filter((row) => row.status === 'completed' && inMonth(row.scheduled_at, now)).length,
   };

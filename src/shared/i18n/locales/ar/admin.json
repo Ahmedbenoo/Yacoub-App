@@ -11,6 +11,7 @@
     "title": "لوحة المدير",
     "welcome": "مرحباً، {{name}}",
     "upcomingAppointments": "المواعيد القادمة",
+    "todayAppointments": "مواعيد اليوم",
     "viewAll": "عرض الكل"
   },
   "stats": {

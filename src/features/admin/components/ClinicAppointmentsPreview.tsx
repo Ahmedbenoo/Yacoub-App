@@ -14,12 +14,13 @@ interface ClinicAppointmentsPreviewProps {
 
 export function ClinicAppointmentsPreview({ appointmentsRoute }: ClinicAppointmentsPreviewProps) {
   const { t } = useTranslation('admin');
-  const { data, isLoading, isError, refetch } = useAppointmentsQuery({ scope: 'upcoming', limit: 5 });
+  // Show today's open appointments (not only future-dated) so the list matches «مواعيد اليوم».
+  const { data, isLoading, isError, refetch } = useAppointmentsQuery({ scope: 'today', limit: 5 });
 
   return (
     <View className="gap-4">
       <SectionHeader
-        title={t('dashboard.upcomingAppointments')}
+        title={t('dashboard.todayAppointments')}
         actionLabel={t('dashboard.viewAll')}
         onAction={() => router.push(appointmentsRoute as never)}
       />
