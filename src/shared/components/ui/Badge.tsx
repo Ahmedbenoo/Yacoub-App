@@ -10,6 +10,8 @@ interface BadgeProps extends ViewProps {
   label: string;
   variant?: BadgeVariant;
   className?: string;
+  /** Overrides theme text color (e.g. dark text on a forced white chip). */
+  textClassName?: string;
 }
 
 const variantStyles: Record<BadgeVariant, { light: string; dark: string }> = {
@@ -30,14 +32,17 @@ const textStyles: Record<BadgeVariant, { light: string; dark: string }> = {
   purple: { light: 'text-violet-700', dark: 'text-violet-300' },
 };
 
-export function Badge({ label, variant = 'default', className, ...props }: BadgeProps) {
+export function Badge({ label, variant = 'default', className, textClassName, ...props }: BadgeProps) {
   const isDark = useResolvedColorScheme() === 'dark';
   const surface = variantStyles[variant];
   const text = textStyles[variant];
 
   return (
     <View className={cn('self-center rounded-full px-3 py-1', isDark ? surface.dark : surface.light, className)} {...props}>
-      <Text variant="caption" className={cn('text-center', isDark ? text.dark : text.light)}>
+      <Text
+        variant="caption"
+        className={cn('text-center', textClassName ?? (isDark ? text.dark : text.light))}
+      >
         {label}
       </Text>
     </View>

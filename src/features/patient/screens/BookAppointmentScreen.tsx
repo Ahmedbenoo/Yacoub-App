@@ -116,7 +116,11 @@ export function BookAppointmentScreen() {
             <Text variant="titleSm" className="text-center text-white">
               {facilityKind ? clinicName : formatDoctorTitle(doctor.firstName, doctor.lastName, t)}
             </Text>
-            <Badge label={formatSpecialty(doctor.specialty, t)} className="bg-white" />
+            <Badge
+              label={formatSpecialty(doctor.specialty, t)}
+              className="bg-white"
+              textClassName="text-slate-800"
+            />
             {facilityKind ? (
               <Text variant="bodySm" className="px-4 text-center text-white/90">
                 {t('booking.facilityHint')}
