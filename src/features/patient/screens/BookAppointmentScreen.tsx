@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { useForm } from 'react-hook-form';
@@ -13,6 +13,7 @@ import { useClinicDetailQuery } from '@/features/catalog/clinics/hooks/useClinic
 import { useDoctorAvailabilityQuery, useDoctorDetailQuery } from '@/features/catalog/doctors/hooks/useDoctorsQueries';
 import { getClinicName } from '@/features/clinic/lib/formatters';
 import { facilityBookingKind } from '@/shared/catalog/clinic-specialties';
+import { visitReasonIdsForSpecialty } from '@/shared/catalog/visit-reasons';
 import { formatDoctorTitle, formatSpecialty, generateBookingSlots } from '@/features/patient/lib/formatters';
 import { bookingSchema, type BookingFormData } from '@/features/patient/schemas/booking.schemas';
 import { Header } from '@/shared/components/layout/Header';
@@ -24,6 +25,7 @@ import { Card } from '@/shared/components/ui/Card';
 import { Icon } from '@/shared/components/ui/Icon';
 import { Text } from '@/shared/components/ui/Text';
 import { FormInput } from '@/shared/components/form/FormInput';
+import { FormSelect } from '@/shared/components/form/FormSelect';
 import { ErrorState } from '@/shared/components/feedback/ErrorState';
 import { Spinner } from '@/shared/components/feedback/Spinner';
 import { useRouteIdParam } from '@/shared/navigation/routes';
@@ -45,6 +47,13 @@ export function BookAppointmentScreen() {
     resolver: zodResolver(bookingSchema),
     defaultValues: { scheduledAt: '', reason: '', notes: '' },
   });
+
+  const reasonOptions = useMemo(() => {
+    return visitReasonIdsForSpecialty(doctor?.specialty).map((id) => ({
+      value: id,
+      label: t(`booking.visitReasons.${id}`),
+    }));
+  }, [doctor?.specialty, t]);
 
   if (doctorLoading || availLoading) {
     return (
@@ -78,13 +87,16 @@ export function BookAppointmentScreen() {
   };
 
   const onSubmit = handleSubmit((data) => {
+    const reasonLabel = t(`booking.visitReasons.${data.reason}`, {
+      defaultValue: data.reason,
+    });
     bookMutation.mutate(
       {
         doctorId: doctor.id,
         branchId: doctor.branchId,
         scheduledAt: data.scheduledAt,
         durationMinutes: availability.slotMinutes,
-        reason: data.reason,
+        reason: reasonLabel,
         notes: data.notes,
       },
       {
@@ -146,7 +158,13 @@ export function BookAppointmentScreen() {
         </Card>
 
         <Card className="gap-3">
-          <FormInput control={control} name="reason" label={t('booking.reason')} />
+          <FormSelect
+            control={control}
+            name="reason"
+            label={t('booking.reason')}
+            placeholder={t('booking.reasonPlaceholder')}
+            options={reasonOptions}
+          />
           <FormInput control={control} name="notes" label={t('booking.notes')} />
         </Card>
 

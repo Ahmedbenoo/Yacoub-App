@@ -18,6 +18,7 @@
     "testNameMin": "Test name must be at least 2 characters",
     "slotRequired": "Please select a time slot",
     "reasonMin": "Reason must be at least 3 characters",
+    "reasonRequired": "Please select a reason for the visit",
     "invalidUrl": "Please enter a valid URL",
     "passwordSameAsCurrent": "New password must be different from current password",
     "specialtyMin": "Specialty must be at least 2 characters",
