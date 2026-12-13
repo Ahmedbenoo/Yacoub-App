@@ -5,10 +5,13 @@ export const DELETED_CLINIC_PHOTO = 'https://clinify.local/deleted-photo';
 
 /**
  * Drop oversized inline images before Android decodes them.
- * Live Render still returns multi-MB Baby Clinic data URLs until the slim-server deploy lands;
- * keep this under ~120KB so even "medium" gallery shots never reach Image / Hermes heaps.
+ * Live Render can still return multi-MB Baby Clinic data URLs until slim-server deploy lands;
+ * keep this under ~120KB. Uploads must compress to the same cap so galleries actually show.
  */
 export const MAX_SAFE_CLINIC_DATA_IMAGE_CHARS = 120_000;
+
+/** How many clinic photos patients may keep after sanitizing (cover + gallery). */
+export const MAX_PATIENT_CLINIC_PHOTOS = 8;
 
 export function isSafeClinicPhotoUrl(url: string | null | undefined): boolean {
   if (!url) return false;

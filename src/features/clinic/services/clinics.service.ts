@@ -13,7 +13,7 @@ import {
 import { mockDoctorsService } from '@/shared/api/mock/doctors.mock';
 import { endpoints } from '@/shared/api/endpoints';
 import { queryKeys } from '@/shared/api/query-keys';
-import { isSafeClinicPhotoUrl } from '@/features/clinic/lib/formatters';
+import { isSafeClinicPhotoUrl, MAX_PATIENT_CLINIC_PHOTOS } from '@/features/clinic/lib/formatters';
 import { queryClient } from '@/shared/lib/query-client';
 import { getAuthToken } from '@/shared/stores';
 import { UserRole } from '@/shared/types/enums';
@@ -42,8 +42,9 @@ function emptyClinicPage(filters: ClinicFilters = {}): PaginatedResponse<Clinic>
 
 /** Drop oversized inline images before they enter React Query / Image views. */
 function sanitizeClinic(clinic: Clinic): Clinic {
-  // Cap gallery size: even "safe" data URLs add up when several decode at once on low-RAM phones.
-  const photoUrls = (clinic.photoUrls ?? []).filter((url) => isSafeClinicPhotoUrl(url)).slice(0, 2);
+  const photoUrls = (clinic.photoUrls ?? [])
+    .filter((url) => isSafeClinicPhotoUrl(url))
+    .slice(0, MAX_PATIENT_CLINIC_PHOTOS);
   const logoUrl = isSafeClinicPhotoUrl(clinic.logoUrl) ? clinic.logoUrl : undefined;
   const photosUnchanged =
     photoUrls.length === (clinic.photoUrls?.length ?? 0) &&

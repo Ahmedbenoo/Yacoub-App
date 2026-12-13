@@ -2,9 +2,11 @@ import { Platform } from 'react-native';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
+import { MAX_SAFE_CLINIC_DATA_IMAGE_CHARS } from '@/features/clinic/lib/formatters';
+
 const DEFAULT_GALLERY_LIMIT = 12;
-/** Keep clinic cover/gallery data URLs phone-safe for Render Postgres + list JSON. */
-const MAX_DATA_IMAGE_CHARS = 350_000;
+/** Must stay under patient display strip so uploaded gallery shots actually appear. */
+const MAX_DATA_IMAGE_CHARS = MAX_SAFE_CLINIC_DATA_IMAGE_CHARS;
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -22,7 +24,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-async function compressOnWeb(uri: string): Promise<string> {
+async function compressOnWeb(uri: string, maxEdge: number, quality: number): Promise<string> {
   if (typeof document === 'undefined') return uri;
 
   const image = await withTimeout(
@@ -35,37 +37,47 @@ async function compressOnWeb(uri: string): Promise<string> {
     6000,
   );
 
-  const scale = Math.min(1, 1280 / Math.max(image.width, image.height, 1));
+  const scale = Math.min(1, maxEdge / Math.max(image.width, image.height, 1));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(image.width * scale));
   canvas.height = Math.max(1, Math.round(image.height * scale));
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Could not prepare the photo');
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL('image/jpeg', 0.55);
+  return canvas.toDataURL('image/jpeg', quality);
 }
 
 async function compressProfileImage(uri: string): Promise<string | null> {
   if (uri.startsWith('data:image/') && uri.length <= MAX_DATA_IMAGE_CHARS) return uri;
 
+  const attempts: Array<{ maxEdge: number; quality: number }> = [
+    { maxEdge: 960, quality: 0.5 },
+    { maxEdge: 720, quality: 0.42 },
+    { maxEdge: 560, quality: 0.35 },
+  ];
+
   try {
-    if (Platform.OS === 'web') {
-      const compressed = await compressOnWeb(uri);
-      return compressed.length <= MAX_DATA_IMAGE_CHARS * 1.2 ? compressed : null;
+    for (const attempt of attempts) {
+      if (Platform.OS === 'web') {
+        const compressed = await compressOnWeb(uri, attempt.maxEdge, attempt.quality);
+        if (compressed.length <= MAX_DATA_IMAGE_CHARS) return compressed;
+        continue;
+      }
+
+      const result = await withTimeout(
+        manipulateAsync(uri, [{ resize: { width: attempt.maxEdge } }], {
+          compress: attempt.quality,
+          format: SaveFormat.JPEG,
+          base64: true,
+        }),
+        8000,
+      );
+
+      if (!result.base64) continue;
+      const dataUrl = `data:image/jpeg;base64,${result.base64}`;
+      if (dataUrl.length <= MAX_DATA_IMAGE_CHARS) return dataUrl;
     }
-
-    const result = await withTimeout(
-      manipulateAsync(uri, [{ resize: { width: 1280 } }], {
-        compress: 0.55,
-        format: SaveFormat.JPEG,
-        base64: true,
-      }),
-      8000,
-    );
-
-    if (!result.base64) return null;
-    const dataUrl = `data:image/jpeg;base64,${result.base64}`;
-    return dataUrl.length <= MAX_DATA_IMAGE_CHARS * 1.2 ? dataUrl : null;
+    return null;
   } catch {
     return null;
   }
