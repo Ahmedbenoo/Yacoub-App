@@ -251,6 +251,27 @@ export function ClinicProfileScreen() {
       </View>
 
       <View className="gap-4 px-5 py-5">
+        {galleryPhotos.length ? (
+          <View className="gap-2">
+            <Text variant="titleSm">{t('clinicProfile.photos')}</Text>
+            <ScrollView
+              horizontal
+              nestedScrollEnabled
+              showsHorizontalScrollIndicator={false}
+              contentContainerClassName="gap-3"
+            >
+              {galleryPhotos.map((photo, index) => (
+                <Image
+                  key={`${index}-${photo.slice(0, 32)}`}
+                  source={{ uri: photo }}
+                  style={{ width: 168, height: 112, borderRadius: 18 }}
+                  accessibilityIgnoresInvertColors
+                />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+
         <View className="flex-row gap-3">
           {clinic.phone ? (
             <ActionChip
@@ -306,27 +327,6 @@ export function ClinicProfileScreen() {
                 </View>
               ))}
             </View>
-          </View>
-        ) : null}
-
-        {galleryPhotos.length ? (
-          <View className="gap-2">
-            <Text variant="titleSm">{t('clinicProfile.photos')}</Text>
-            <ScrollView
-              horizontal
-              nestedScrollEnabled
-              showsHorizontalScrollIndicator={false}
-              contentContainerClassName="gap-3"
-            >
-              {galleryPhotos.map((photo, index) => (
-                <Image
-                  key={`${index}-${photo.slice(0, 32)}`}
-                  source={{ uri: photo }}
-                  style={{ width: 168, height: 112, borderRadius: 18 }}
-                  accessibilityIgnoresInvertColors
-                />
-              ))}
-            </ScrollView>
           </View>
         ) : null}
 
