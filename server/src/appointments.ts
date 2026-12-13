@@ -170,6 +170,31 @@ async function rowsForClinic(clinicId: string): Promise<AppointmentRow[]> {
   return result.rows;
 }
 
+/** All appointments the patient can see across every clinic membership. */
+async function rowsForPatientUser(userId: string): Promise<AppointmentRow[]> {
+  const result = await db.query<AppointmentRow>(
+    `${SELECT_APPOINTMENT}
+     WHERE (p.user_id = $1 OR a.patient_id = $1)
+       AND EXISTS (
+         SELECT 1 FROM memberships m
+         WHERE m.user_id = $1
+           AND m.clinic_id = a.clinic_id
+           AND m.role = 'patient'
+       )
+     ORDER BY a.scheduled_at`,
+    [userId],
+  );
+  return result.rows;
+}
+
+function isOpenUpcomingRow(row: AppointmentRow, now: Date): boolean {
+  if (!OPEN_STATUSES.includes(row.status)) return false;
+  const when = asDate(row.scheduled_at);
+  if (when >= now) return true;
+  // Keep today's confirmed / checked-in / in-progress visits in "upcoming"
+  return isSameDay(when, now);
+}
+
 async function rowById(id: string): Promise<AppointmentRow | undefined> {
   const result = await db.query<AppointmentRow>(`${SELECT_APPOINTMENT} WHERE a.id = $1`, [id]);
   return result.rows[0];
@@ -242,13 +267,16 @@ export async function expireOverdueAppointments(): Promise<number> {
   for (const row of expired.rows) {
     await voidOpenInvoice(row.id);
   }
+  // Confirmed without check-in only becomes no-show after the clinic day ends,
+  // so late confirmation and same-day check-in stay visible to the patient.
   const noShow = await db.query<{ id: string }>(
     `UPDATE appointments
      SET status = 'no_show', updated_at = now()
      WHERE status = 'confirmed'
        AND queue IS NULL
        AND arrived_at IS NULL
-       AND (scheduled_at + (coalesce(duration_minutes, 30) * interval '1 minute')) < now()
+       AND timezone('Africa/Cairo', scheduled_at)::date
+           < timezone('Africa/Cairo', now())::date
      RETURNING id`,
   );
   return expired.rows.length + noShow.rows.length;
@@ -257,7 +285,7 @@ export async function expireOverdueAppointments(): Promise<number> {
 export async function listAppointments(
   userId: string,
   filters: {
-    clinicId: string;
+    clinicId?: string;
     status?: string;
     dateFrom?: string;
     dateTo?: string;
@@ -269,20 +297,34 @@ export async function listAppointments(
   },
 ): Promise<{ data: PublicAppointment[]; meta: { page: number; limit: number; total: number; totalPages: number } }> {
   await expireOverdueAppointments();
-  const roles = await requireMember(userId, filters.clinicId);
+
+  const clinicId = filters.clinicId?.trim() ?? '';
+  const requestedPatientId = filters.patientId?.trim() ?? '';
+  const selfPatientList = !clinicId && (!requestedPatientId || requestedPatientId === userId);
+
   let doctorId = filters.doctorId?.trim() ?? '';
-  let patientId = filters.patientId?.trim() ?? '';
-  const manager = managesClinic(roles);
-  if (!manager && roles.includes('patient') && !roles.includes('doctor')) {
+  let patientId = requestedPatientId;
+  let rows: AppointmentRow[];
+
+  if (selfPatientList) {
+    rows = await rowsForPatientUser(userId);
     patientId = userId;
     doctorId = '';
-  } else if (!manager && roles.includes('doctor')) {
-    if (doctorId && doctorId !== userId) throw httpError(403, 'FORBIDDEN', 'You can only see your own appointments');
-    doctorId = userId;
+  } else {
+    if (!clinicId) throw httpError(400, 'VALIDATION_ERROR', 'Clinic is required');
+    const roles = await requireMember(userId, clinicId);
+    const manager = managesClinic(roles);
+    if (!manager && roles.includes('patient') && !roles.includes('doctor')) {
+      patientId = userId;
+      doctorId = '';
+    } else if (!manager && roles.includes('doctor')) {
+      if (doctorId && doctorId !== userId) throw httpError(403, 'FORBIDDEN', 'You can only see your own appointments');
+      doctorId = userId;
+    }
+    rows = await rowsForClinic(clinicId);
   }
 
   const now = new Date();
-  let rows = await rowsForClinic(filters.clinicId);
   if (doctorId) {
     rows = rows.filter((row) => row.doctor_id === doctorId || row.doctor_user_id === doctorId);
   }
@@ -301,14 +343,13 @@ export async function listAppointments(
         row.status !== 'no_show',
     );
   } else if (filters.scope === 'upcoming') {
-    rows = rows.filter(
-      (row) => asDate(row.scheduled_at) >= now && row.status !== 'cancelled' && row.status !== 'completed',
-    );
+    rows = rows.filter((row) => isOpenUpcomingRow(row, now));
   } else if (filters.scope === 'past') {
-    rows = rows.filter(
-      (row) =>
-        asDate(row.scheduled_at) < now || row.status === 'completed' || row.status === 'cancelled' || row.status === 'no_show',
-    );
+    rows = rows.filter((row) => {
+      if (row.status === 'completed' || row.status === 'cancelled' || row.status === 'no_show') return true;
+      if (OPEN_STATUSES.includes(row.status) && isSameDay(asDate(row.scheduled_at), now)) return false;
+      return asDate(row.scheduled_at) < now;
+    });
   }
   if (filters.dateFrom) {
     const from = new Date(filters.dateFrom);

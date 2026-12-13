@@ -38,6 +38,7 @@ const UPCOMING_STATUS_FILTERS: StatusFilter[] = [
   'all',
   AppointmentStatus.SCHEDULED,
   AppointmentStatus.CONFIRMED,
+  AppointmentStatus.IN_PROGRESS,
 ];
 
 const TODAY_STATUS_FILTERS: StatusFilter[] = [
@@ -150,9 +151,7 @@ export function AppointmentsListScreen({
     }
   }, [focusParam, scopeParam]);
 
-  const statusFilters = getStatusFiltersForTab(activeTab).filter(
-    (filter) => viewerRole !== UserRole.PATIENT || filter !== AppointmentStatus.IN_PROGRESS,
-  );
+  const statusFilters = getStatusFiltersForTab(activeTab);
   const isPatient = viewerRole === UserRole.PATIENT;
   const showNursing = isPatient && section === 'nursing';
   const showScopedStatusFilter = showStatusFilter && !showNursing && statusFilters.length > 0;

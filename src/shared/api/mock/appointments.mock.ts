@@ -183,9 +183,11 @@ function isSameDay(a: Date, b: Date): boolean {
 }
 
 function filterAppointments(items: Appointment[], filters: AppointmentFilters = {}): Appointment[] {
-  const clinicScope = getMockClinicScope(filters.clinicId);
-  let result = items.filter((item) => item.clinicId === clinicScope);
   const now = new Date();
+  const patientSelfList = Boolean(filters.patientId) && !filters.clinicId;
+  let result = patientSelfList
+    ? [...items]
+    : items.filter((item) => item.clinicId === getMockClinicScope(filters.clinicId));
 
   for (const item of result) {
     const endMs = new Date(item.scheduledAt).getTime() + (item.durationMinutes ?? 30) * 60_000;
@@ -212,19 +214,42 @@ function filterAppointments(items: Appointment[], filters: AppointmentFilters = 
         ),
     );
   } else if (filters.scope === 'upcoming') {
-    result = result.filter(
-      (item) =>
-        new Date(item.scheduledAt) >= now &&
-        ![AppointmentStatus.CANCELLED, AppointmentStatus.COMPLETED].includes(item.status),
-    );
+    result = result.filter((item) => {
+      if (
+        [AppointmentStatus.CANCELLED, AppointmentStatus.COMPLETED, AppointmentStatus.NO_SHOW].includes(
+          item.status,
+        )
+      ) {
+        return false;
+      }
+      const when = new Date(item.scheduledAt);
+      if (when >= now) return true;
+      return (
+        isSameDay(when, now) &&
+        [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED, AppointmentStatus.IN_PROGRESS].includes(
+          item.status,
+        )
+      );
+    });
   } else if (filters.scope === 'past') {
-    result = result.filter(
-      (item) =>
-        new Date(item.scheduledAt) < now ||
+    result = result.filter((item) => {
+      if (
         [AppointmentStatus.COMPLETED, AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW].includes(
           item.status,
-        ),
-    );
+        )
+      ) {
+        return true;
+      }
+      if (
+        isSameDay(new Date(item.scheduledAt), now) &&
+        [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED, AppointmentStatus.IN_PROGRESS].includes(
+          item.status,
+        )
+      ) {
+        return false;
+      }
+      return new Date(item.scheduledAt) < now;
+    });
   }
 
   if (filters.dateFrom) {

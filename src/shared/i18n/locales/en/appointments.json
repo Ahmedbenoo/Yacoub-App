@@ -222,6 +222,9 @@
     "callNext": "Call next",
     "checkIn": "Check in",
     "checkedIn": "The patient joined the queue",
+    "checkedInPatient": "You are checked in",
+    "confirmedHint": "The clinic confirmed this appointment. Check-in happens when you arrive.",
+    "ticket": "Ticket #{{number}}",
     "yourTurn": "Your place",
     "position": "{{count}}",
     "failed": "Could not update the queue"

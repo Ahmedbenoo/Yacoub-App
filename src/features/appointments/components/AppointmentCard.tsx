@@ -89,6 +89,18 @@ export function AppointmentCard({ appointment, viewerRole, href, onPress }: Appo
               {appointment.reason}
             </Text>
           ) : null}
+
+          {viewerRole === UserRole.PATIENT &&
+          appointment.queue &&
+          appointment.queue !== 'done' ? (
+            <Text variant="caption" className="font-medium text-primary-700 dark:text-primary-300">
+              {appointment.queue === 'serving'
+                ? t('queue.now')
+                : appointment.queueNumber
+                  ? t('queue.ticket', { number: appointment.queueNumber })
+                  : t('queue.checkedInPatient')}
+            </Text>
+          ) : null}
         </View>
       </Row>
     </>

@@ -30,6 +30,7 @@ import {
   getClinicAddressLine,
   getClinicStreet,
 } from '@/features/clinic/lib/formatters';
+import { isSameClinicDay } from '@/shared/lib/clinic-time';
 import { formatDisplayDateTime } from '@/shared/lib/datetime';
 import { useStartVisitMutation } from '@/features/doctor/hooks';
 import { patientsService } from '@/features/patients/services/patients.service';
@@ -51,9 +52,7 @@ import { themeBg } from '@/shared/lib/utils';
 import { AppointmentStatus, UserRole } from '@/shared/types/enums';
 
 function isAppointmentToday(iso: string) {
-  const date = new Date(iso);
-  const today = new Date();
-  return date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() && date.getDate() === today.getDate();
+  return isSameClinicDay(iso);
 }
 
 interface AppointmentDetailScreenProps {

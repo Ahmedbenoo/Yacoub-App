@@ -7,7 +7,6 @@ import { appointmentsService } from '@/features/appointments/services/appointmen
 import { normalizeApiError } from '@/shared/api/client';
 import { queryKeys } from '@/shared/api/query-keys';
 import { useAuthStore } from '@/shared/stores';
-import { AppointmentStatus } from '@/shared/types/enums';
 import type { AppointmentFilters, CreateAppointmentPayload, RescheduleAppointmentPayload } from '@/shared/types/models/appointment';
 
 export function useAppointmentsQuery(
@@ -17,9 +16,10 @@ export function useAppointmentsQuery(
 ) {
   const activeClinicId = useAuthStore((s) => s.activeClinicId);
   const userClinicId = useAuthStore((s) => s.user?.clinicId);
+  // Patient self-lists omit clinicId so the API returns every clinic membership.
   const scopedFilters = {
     ...filters,
-    clinicId: filters.clinicId ?? activeClinicId ?? userClinicId ?? undefined,
+    clinicId: filters.clinicId ?? (filters.patientId ? undefined : activeClinicId ?? userClinicId ?? undefined),
   };
 
   return useQuery({
@@ -137,8 +137,8 @@ export function usePatientAppointmentsBadgeCount(): number {
     enabled,
     badgeQueryOptions,
   );
-  const awaitingQuery = useAppointmentsQuery(
-    { scope: 'upcoming', status: AppointmentStatus.SCHEDULED, patientId: user?.id },
+  const openQuery = useAppointmentsQuery(
+    { scope: 'upcoming', patientId: user?.id },
     enabled,
     badgeQueryOptions,
   );
@@ -148,7 +148,7 @@ export function usePatientAppointmentsBadgeCount(): number {
   for (const appointment of todayQuery.data?.data ?? []) {
     if (isActiveAppointmentForBadge(appointment, now)) ids.add(appointment.id);
   }
-  for (const appointment of awaitingQuery.data?.data ?? []) {
+  for (const appointment of openQuery.data?.data ?? []) {
     if (isActiveAppointmentForBadge(appointment, now)) ids.add(appointment.id);
   }
   return ids.size;

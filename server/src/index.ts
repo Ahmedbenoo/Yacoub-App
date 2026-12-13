@@ -1260,11 +1260,18 @@ app.get('/api/v1/appointments', async (req, res) => {
   try {
     const user = await requireUser(req, res);
     if (!user) return;
-    const clinicId =
-      clinicFromRequest(req, parsed.data.clinicId) ||
-      (await firstPatientClinicId(user.id)) ||
-      (await firstStaffClinicId(user.id));
-    if (!clinicId) {
+    // Own patient lists ignore X-Clinic-Id so confirmed visits at other clinics stay visible.
+    const ownPatientList = parsed.data.patientId === user.id;
+    const requestedClinicId = ownPatientList
+      ? parsed.data.clinicId?.trim() || ''
+      : clinicFromRequest(req, parsed.data.clinicId);
+    const selfPatientList = ownPatientList && !requestedClinicId;
+    const clinicId = selfPatientList
+      ? undefined
+      : requestedClinicId ||
+        (await firstPatientClinicId(user.id)) ||
+        (await firstStaffClinicId(user.id));
+    if (!selfPatientList && !clinicId) {
       res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Clinic is required' });
       return;
     }
