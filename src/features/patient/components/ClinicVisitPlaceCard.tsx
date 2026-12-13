@@ -41,9 +41,6 @@ export function ClinicVisitPlaceCard({
     >
       <Card className="gap-3">
         <Text variant="titleSm">{t('booking.atClinic')}</Text>
-        <Text variant="bodySm" muted>
-          {t('booking.clinicHint')}
-        </Text>
         <View className="flex-row items-start gap-3">
           <View className="h-10 w-10 items-center justify-center rounded-full bg-primary-50 dark:bg-primary-900/30">
             <Icon name="clinic" size={18} color="#0D9488" />
