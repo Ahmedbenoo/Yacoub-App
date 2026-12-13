@@ -47,18 +47,19 @@ export function AdminDashboardScreen() {
         {statsLoading && <Spinner />}
         {stats && <ClinicStatsGrid stats={stats} />}
 
-        <Button title={ta('queue.open')} variant="outline" fullWidth onPress={() => router.push('/(admin)/queue')} />
+        <View className="gap-2">
+          <Button title={ta('queue.open')} variant="outline" fullWidth onPress={() => router.push('/(admin)/queue')} />
+          <Button
+            title={ta('billing.dayClose')}
+            variant="outline"
+            fullWidth
+            onPress={() => router.push('/(admin)/day-close')}
+          />
+        </View>
 
         <Card elevated>
           <ClinicAppointmentsPreview appointmentsRoute="/(admin)/(tabs)/appointments" />
         </Card>
-
-        <Button
-          title={ta('billing.dayClose')}
-          variant="outline"
-          fullWidth
-          onPress={() => router.push('/(admin)/day-close')}
-        />
       </View>
     </Screen>
   );
