@@ -187,6 +187,8 @@
     "selectSlot": "Select a time slot",
     "pickDay": "Day",
     "pickTime": "Available times",
+    "changeTime": "Change time",
+    "bookedSlot": "Booked",
     "openCalendar": "Pick a day from the calendar",
     "changeDate": "Change day",
     "prevMonth": "Previous month",

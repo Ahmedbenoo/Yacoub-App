@@ -187,6 +187,8 @@
     "selectSlot": "اختر موعداً",
     "pickDay": "اليوم",
     "pickTime": "الساعة المتاحة",
+    "changeTime": "تغيير الساعة",
+    "bookedSlot": "محجوز",
     "openCalendar": "اختار يوم من التقويم",
     "changeDate": "تغيير اليوم",
     "prevMonth": "الشهر السابق",

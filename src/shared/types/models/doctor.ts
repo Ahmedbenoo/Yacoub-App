@@ -33,4 +33,6 @@ export interface DoctorFilters {
 export interface BookingSlot {
   scheduledAt: string;
   label: string;
+  /** False when the slot is already held (scheduled/confirmed) — show disabled, not hidden. */
+  available?: boolean;
 }

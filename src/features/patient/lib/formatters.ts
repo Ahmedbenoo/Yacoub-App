@@ -66,10 +66,11 @@ export function generateBookingSlots(
         appointmentDate.setHours(Math.floor(cursor / 60), cursor % 60, 0, 0);
 
         if (appointmentDate <= now) continue;
-        if (taken.has(appointmentDate.getTime())) continue;
 
+        const scheduledAt = appointmentDate.toISOString();
         results.push({
-          scheduledAt: appointmentDate.toISOString(),
+          scheduledAt,
+          available: !taken.has(appointmentDate.getTime()),
           label: new Intl.DateTimeFormat(locale, {
             weekday: 'short',
             month: 'short',

@@ -91,6 +91,7 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
   const availableKeys = useMemo(() => new Set(days.map((day) => day.key)), [days]);
   const [activeDay, setActiveDay] = useState(days[0]?.key ?? '');
   const [calendarOpen, setCalendarOpen] = useState(true);
+  const [timeOpen, setTimeOpen] = useState(true);
   const [visibleMonth, setVisibleMonth] = useState(() =>
     startOfMonth(days[0] ? parseDayKey(days[0].key) : new Date()),
   );
@@ -109,10 +110,14 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
   }, [activeDay, days]);
 
   useEffect(() => {
-    if (!selectedSlot) return;
+    if (!selectedSlot) {
+      setTimeOpen(true);
+      return;
+    }
     const key = getSlotDayKey(selectedSlot);
     setActiveDay(key);
     setVisibleMonth(startOfMonth(parseDayKey(key)));
+    setTimeOpen(false);
   }, [selectedSlot]);
 
   if (slots.length === 0) {
@@ -147,9 +152,16 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
 
   const handleSelectDay = (key: string, hasSlots: boolean) => {
     setActiveDay(key);
+    setTimeOpen(true);
     if (hasSlots) {
       setCalendarOpen(false);
     }
+  };
+
+  const handleSelectTime = (scheduledAt: string, available: boolean) => {
+    if (!available) return;
+    onSelect(scheduledAt);
+    setTimeOpen(false);
   };
 
   return (
@@ -287,31 +299,76 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
           {t('booking.pickTime')}
         </Text>
         {currentDay ? (
-          <View className="flex-row flex-wrap gap-2">
-            {currentDay.slots.map((slot) => {
-              const selected = selectedSlot === slot.scheduledAt;
-              const globalIndex = slots.findIndex((item) => item.scheduledAt === slot.scheduledAt);
-
-              return (
-                <Pressable
-                  key={slot.scheduledAt}
-                  testID={`booking-slot-${globalIndex}`}
-                  onPress={() => onSelect(slot.scheduledAt)}
-                  style={{ flexGrow: 1, flexBasis: '30%', maxWidth: '32%' }}
-                  className={cn(
-                    'items-center rounded-2xl border py-3',
-                    selected
-                      ? 'border-primary-600 bg-primary-600'
-                      : themeBg(isDark, 'border-slate-200 bg-white', 'border-slate-700 bg-slate-800'),
-                  )}
-                >
-                  <Text variant="label" className={selected ? 'text-white' : undefined}>
-                    {formatSlotTime(slot.scheduledAt, locale)}
+          <>
+            <Pressable
+              testID="booking-time-toggle"
+              onPress={() => setTimeOpen((open) => !open)}
+              className={cn(
+                'flex-row items-center justify-between rounded-2xl border px-4 py-3',
+                themeBg(isDark, 'border-slate-200 bg-slate-50', 'border-slate-700 bg-slate-800'),
+              )}
+            >
+              <View className="flex-row items-center gap-3">
+                <Icon name="clock" size={20} color="#0D9488" />
+                <View>
+                  <Text variant="caption" muted>
+                    {timeOpen ? t('booking.pickTime') : t('booking.changeTime')}
                   </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+                  <Text variant="titleSm">
+                    {selectedSlot
+                      ? formatSlotTime(selectedSlot, locale)
+                      : t('booking.pickTime')}
+                  </Text>
+                </View>
+              </View>
+              <Icon name={timeOpen ? backIconName : forwardIconName} size={18} color="#0D9488" />
+            </Pressable>
+
+            {timeOpen ? (
+              <View className="flex-row flex-wrap gap-2">
+                {currentDay.slots.map((slot) => {
+                  const selected = selectedSlot === slot.scheduledAt;
+                  const available = slot.available !== false;
+                  const globalIndex = slots.findIndex((item) => item.scheduledAt === slot.scheduledAt);
+
+                  return (
+                    <Pressable
+                      key={slot.scheduledAt}
+                      testID={`booking-slot-${globalIndex}`}
+                      disabled={!available}
+                      accessibilityState={{ disabled: !available, selected }}
+                      accessibilityLabel={
+                        available
+                          ? formatSlotTime(slot.scheduledAt, locale)
+                          : `${formatSlotTime(slot.scheduledAt, locale)} ${t('booking.bookedSlot')}`
+                      }
+                      onPress={() => handleSelectTime(slot.scheduledAt, available)}
+                      style={{ flexGrow: 1, flexBasis: '30%', maxWidth: '32%' }}
+                      className={cn(
+                        'items-center rounded-2xl border py-3',
+                        selected
+                          ? 'border-primary-600 bg-primary-600'
+                          : !available
+                            ? themeBg(isDark, 'border-slate-100 bg-slate-100', 'border-slate-800 bg-slate-900')
+                            : themeBg(isDark, 'border-slate-200 bg-white', 'border-slate-700 bg-slate-800'),
+                      )}
+                    >
+                      <Text
+                        variant="label"
+                        muted={!available && !selected}
+                        className={cn(
+                          selected && 'text-white',
+                          !available && !selected && themeBg(isDark, 'text-slate-400', 'text-slate-500'),
+                        )}
+                      >
+                        {formatSlotTime(slot.scheduledAt, locale)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+          </>
         ) : (
           <Text variant="bodySm" muted>
             {t('booking.noSlotsOnDay')}
