@@ -1,5 +1,4 @@
-import { Pressable, View } from 'react-native';
-import { router } from 'expo-router';
+import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useClinicDetailQuery } from '@/features/catalog/clinics/hooks/useClinicsQueries';
@@ -11,7 +10,6 @@ import {
 import { Card } from '@/shared/components/ui/Card';
 import { Icon } from '@/shared/components/ui/Icon';
 import { Text } from '@/shared/components/ui/Text';
-import { getPatientClinicHref } from '@/shared/navigation/routes';
 import { useLocaleStore } from '@/shared/stores';
 
 export function ClinicVisitPlaceCard({
@@ -34,33 +32,26 @@ export function ClinicVisitPlaceCard({
   const address = [street, city].filter(Boolean).join(locale === 'ar' ? '، ' : ', ');
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('booking.viewClinic')}
-      onPress={() => router.push(getPatientClinicHref(clinic.id))}
-    >
-      <Card className="gap-3">
-        <Text variant="titleSm">{t('booking.atClinic')}</Text>
-        <View className="flex-row items-start gap-3">
-          <View className="h-10 w-10 items-center justify-center rounded-full bg-primary-50 dark:bg-primary-900/30">
-            <Icon name="clinic" size={18} color="#0D9488" />
-          </View>
-          <View className="min-w-0 flex-1 gap-0.5">
-            <Text variant="label">{name}</Text>
-            {branchLabel ? (
-              <Text variant="caption" muted>
-                {branchLabel}
-              </Text>
-            ) : null}
-            {address ? (
-              <Text variant="bodySm" muted>
-                {address}
-              </Text>
-            ) : null}
-          </View>
-          <Icon name="chevronLeft" size={18} color="#94A3B8" />
+    <Card className="gap-3">
+      <Text variant="titleSm">{t('booking.atClinic')}</Text>
+      <View className="flex-row items-start gap-3">
+        <View className="h-10 w-10 items-center justify-center rounded-full bg-primary-50 dark:bg-primary-900/30">
+          <Icon name="clinic" size={18} color="#0D9488" />
         </View>
-      </Card>
-    </Pressable>
+        <View className="min-w-0 flex-1 gap-0.5">
+          <Text variant="label">{name}</Text>
+          {branchLabel && branchLabel !== name ? (
+            <Text variant="caption" muted>
+              {branchLabel}
+            </Text>
+          ) : null}
+          {address ? (
+            <Text variant="bodySm" muted>
+              {address}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+    </Card>
   );
 }
