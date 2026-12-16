@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -90,7 +90,7 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
   const days = useMemo(() => groupBookingSlotsByDay(slots), [slots]);
   const availableKeys = useMemo(() => new Set(days.map((day) => day.key)), [days]);
   const [activeDay, setActiveDay] = useState(days[0]?.key ?? '');
-  const [calendarOpen, setCalendarOpen] = useState(true);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [timeOpen, setTimeOpen] = useState(true);
   const [visibleMonth, setVisibleMonth] = useState(() =>
     startOfMonth(days[0] ? parseDayKey(days[0].key) : new Date()),
@@ -165,7 +165,7 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
   };
 
   return (
-    <View className="gap-4">
+    <View className="gap-3">
       <View className="gap-2">
         <Text variant="label" muted>
           {t('booking.pickDay')}
@@ -174,7 +174,7 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
           testID="booking-calendar-toggle"
           onPress={handleToggleCalendar}
           className={cn(
-            'flex-row items-center justify-between rounded-2xl border px-4 py-3',
+            'flex-row items-center justify-between rounded-2xl border px-3 py-2.5',
             themeBg(isDark, 'border-slate-200 bg-slate-50', 'border-slate-700 bg-slate-800'),
           )}
         >
@@ -195,18 +195,18 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
         {calendarOpen ? (
           <View
             className={cn(
-              'rounded-2xl border p-3',
+              'rounded-2xl border p-2',
               themeBg(isDark, 'border-slate-200 bg-white', 'border-slate-700 bg-slate-800'),
             )}
           >
-            <View className="mb-3 items-center justify-between" style={rowStyle}>
+            <View className="mb-1 items-center justify-between" style={rowStyle}>
               <Pressable
                 testID="booking-calendar-prev"
                 accessibilityRole="button"
                 accessibilityLabel={t('booking.prevMonth')}
                 disabled={!canGoPrev}
                 onPress={() => canGoPrev && setVisibleMonth((month) => addMonths(month, -1))}
-                className="h-10 w-10 items-center justify-center rounded-full"
+                className="h-8 w-8 items-center justify-center rounded-full"
               >
                 <Icon name={backIconName} size={18} color={canGoPrev ? '#0F172A' : '#CBD5E1'} />
               </Pressable>
@@ -219,7 +219,7 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
                 accessibilityLabel={t('booking.nextMonth')}
                 disabled={!canGoNext}
                 onPress={() => canGoNext && setVisibleMonth((month) => addMonths(month, 1))}
-                className="h-10 w-10 items-center justify-center rounded-full"
+                className="h-8 w-8 items-center justify-center rounded-full"
               >
                 <Icon name={forwardIconName} size={18} color={canGoNext ? '#0F172A' : '#CBD5E1'} />
               </Pressable>
@@ -235,12 +235,12 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
               ))}
             </View>
 
-            <View className="gap-1">
+            <View>
               {weeks.map((week, weekIndex) => (
                 <View key={`week-${weekIndex}`} style={rowStyle}>
                   {week.map((cell, cellIndex) => {
                     if (!cell) {
-                      return <View key={`empty-${weekIndex}-${cellIndex}`} className="flex-1" />;
+                      return <View key={`empty-${weekIndex}-${cellIndex}`} className="h-9 flex-1" />;
                     }
 
                     const key = getDateDayKey(cell);
@@ -258,11 +258,11 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
                         accessibilityLabel={key}
                         disabled={disabled}
                         onPress={() => handleSelectDay(key, hasSlots)}
-                        className="flex-1 items-center py-1"
+                        className="relative h-9 flex-1 items-center justify-center"
                       >
                         <View
                           className={cn(
-                            'h-10 w-10 items-center justify-center rounded-full',
+                            'h-8 w-8 items-center justify-center rounded-full',
                             selected && 'bg-primary-600',
                             !selected && isToday && 'border border-primary-600',
                             !selected && hasSlots && themeBg(isDark, 'bg-primary-50', 'bg-slate-700'),
@@ -280,10 +280,8 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
                           </Text>
                         </View>
                         {hasSlots && !selected ? (
-                          <View className="mt-1 h-1 w-1 rounded-full bg-primary-600" />
-                        ) : (
-                          <View className="mt-1 h-1 w-1" />
-                        )}
+                          <View className="absolute bottom-0.5 h-1 w-1 rounded-full bg-primary-600" />
+                        ) : null}
                       </Pressable>
                     );
                   })}
@@ -304,7 +302,7 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
               testID="booking-time-toggle"
               onPress={() => setTimeOpen((open) => !open)}
               className={cn(
-                'flex-row items-center justify-between rounded-2xl border px-4 py-3',
+                'flex-row items-center justify-between rounded-2xl border px-3 py-2.5',
                 themeBg(isDark, 'border-slate-200 bg-slate-50', 'border-slate-700 bg-slate-800'),
               )}
             >
@@ -325,7 +323,12 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
             </Pressable>
 
             {timeOpen ? (
-              <View className="flex-row flex-wrap gap-2">
+              <ScrollView
+                horizontal
+                nestedScrollEnabled
+                showsHorizontalScrollIndicator={false}
+                contentContainerClassName="gap-2"
+              >
                 {currentDay.slots.map((slot) => {
                   const selected = selectedSlot === slot.scheduledAt;
                   const available = slot.available !== false;
@@ -343,9 +346,9 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
                           : `${formatSlotTime(slot.scheduledAt, locale)} ${t('booking.bookedSlot')}`
                       }
                       onPress={() => handleSelectTime(slot.scheduledAt, available)}
-                      style={{ flexGrow: 1, flexBasis: '30%', maxWidth: '32%' }}
+                      style={{ minWidth: 84 }}
                       className={cn(
-                        'items-center rounded-2xl border py-3',
+                        'items-center rounded-xl border px-3 py-2',
                         selected
                           ? 'border-primary-600 bg-primary-600'
                           : !available
@@ -366,7 +369,7 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
                     </Pressable>
                   );
                 })}
-              </View>
+              </ScrollView>
             ) : null}
           </>
         ) : (
