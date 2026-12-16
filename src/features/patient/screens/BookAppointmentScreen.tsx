@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -35,6 +35,7 @@ import { FormInput } from '@/shared/components/form/FormInput';
 import { FormSelect } from '@/shared/components/form/FormSelect';
 import { ErrorState } from '@/shared/components/feedback/ErrorState';
 import { Spinner } from '@/shared/components/feedback/Spinner';
+import { useResolvedColorScheme } from '@/shared/hooks/useTheme';
 import { useRouteIdParam } from '@/shared/navigation/routes';
 import { useAuthStore, useLocaleStore } from '@/shared/stores';
 import type { Appointment } from '@/shared/types/models/appointment';
@@ -44,6 +45,7 @@ export function BookAppointmentScreen() {
   const { t } = useTranslation(['patient', 'common', 'auth']);
   const locale = useLocaleStore((s) => s.locale);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isDark = useResolvedColorScheme() === 'dark';
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [step, setStep] = useState(1);
@@ -355,12 +357,54 @@ export function BookAppointmentScreen() {
                     />
                   </View>
                 </View>
-                {authOpen ? <BookingAuthCard clinicId={doctor.clinicId} /> : null}
               </>
             )}
           </>
         ) : null}
       </ScrollView>
+
+      <Modal
+        visible={authOpen && !isAuthenticated && step === 3}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAuthOpen(false)}
+      >
+        <KeyboardAvoidingView
+          className="flex-1"
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <Pressable
+            className="flex-1 items-center justify-center bg-black/45 px-5"
+            onPress={() => setAuthOpen(false)}
+          >
+            <Pressable
+              testID="booking-auth-popup"
+              className="max-h-[86%] w-full overflow-hidden rounded-2xl"
+              style={{ backgroundColor: isDark ? '#0F172A' : '#FFFFFF' }}
+              onPress={(event) => event.stopPropagation()}
+            >
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                contentContainerClassName="gap-3 p-3"
+              >
+                <BookingAuthCard
+                  clinicId={doctor.clinicId}
+                  onAuthenticated={() => setAuthOpen(false)}
+                />
+                <Button
+                  title={t('common:cancel')}
+                  testID="booking-auth-close"
+                  variant="outline"
+                  onPress={() => setAuthOpen(false)}
+                  fullWidth
+                  size="lg"
+                />
+              </ScrollView>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
     </Screen>
   );
 }
