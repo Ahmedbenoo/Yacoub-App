@@ -171,7 +171,7 @@ export function BookAppointmentScreen() {
             />
             {facilityKind ? (
               <Text variant="bodySm" className="px-4 text-center text-white/90">
-                {t('booking.facilityHint')}
+                {facilityKind === 'lab' ? t('booking.facilityHintLab') : t('booking.facilityHintRadiology')}
               </Text>
             ) : (
               <View className="flex-row items-center justify-center gap-1">
