@@ -8,3 +8,10 @@ body,
   height: 100%;
   overflow: hidden;
 }
+
+input::placeholder,
+textarea::placeholder {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 1;
+}

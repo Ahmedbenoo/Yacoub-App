@@ -6,6 +6,7 @@ import { Icon } from '@/shared/components/ui/Icon';
 import { Text } from '@/shared/components/ui/Text';
 import { useResolvedColorScheme } from '@/shared/hooks/useTheme';
 import { cn } from '@/shared/lib/utils';
+import { getStartTextAlign } from '@/shared/hooks/useLayoutDirection';
 import { useLocaleStore } from '@/shared/stores';
 import { getTypedFontStyle } from '@/shared/theme/fonts';
 import { typography } from '@/shared/theme/tokens';
@@ -35,10 +36,15 @@ export function Input({
   const isDark = colorScheme === 'dark';
   const isRtl = useLocaleStore((s) => s.isRtl);
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [innerValue, setInnerValue] = useState(String(props.defaultValue ?? ''));
   const isPassword = Boolean(secureTextEntry);
   const hideValue = isPassword && !passwordVisible;
   const endSide = isRtl ? 'left' : 'right';
   const startSide = isRtl ? 'right' : 'left';
+  const currentValue = props.value !== undefined && props.value !== null ? String(props.value) : innerValue;
+  const showPlaceholder = Boolean(props.placeholder) && currentValue.length === 0;
+  const placeholderPadStart = leadingIcon ? 42 : 16;
+  const placeholderPadEnd = isPassword ? 44 : 16;
 
   return (
     <View className={cn('gap-1.5', containerClassName)} style={{ direction: isRtl ? 'rtl' : 'ltr' }}>
@@ -83,6 +89,29 @@ export function Input({
             <Icon name={passwordVisible ? 'eyeOff' : 'eye'} size={20} color={isDark ? '#94A3B8' : '#64748B'} />
           </Pressable>
         ) : null}
+        {showPlaceholder ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              [startSide]: placeholderPadStart,
+              [endSide]: placeholderPadEnd,
+              justifyContent: 'center',
+              zIndex: 1,
+            }}
+          >
+            <Text
+              variant="caption"
+              muted
+              numberOfLines={1}
+              style={{ textAlign: getStartTextAlign(isRtl) }}
+            >
+              {props.placeholder}
+            </Text>
+          </View>
+        ) : null}
         <TextInput
           className={cn(
             'min-h-[48px] rounded-xl border px-4',
@@ -93,7 +122,7 @@ export function Input({
             !editable && 'opacity-60',
             className,
           )}
-          placeholderTextColor={isDark ? '#94A3B8' : '#64748B'}
+          placeholderTextColor="transparent"
           editable={editable}
           secureTextEntry={hideValue}
           textAlign={isRtl ? 'right' : 'left'}
@@ -111,6 +140,11 @@ export function Input({
             getTypedFontStyle(isRtl, '400'),
           ]}
           {...props}
+          placeholder={undefined}
+          onChangeText={(next) => {
+            if (props.value === undefined) setInnerValue(next);
+            props.onChangeText?.(next);
+          }}
         />
       </View>
       {error && (

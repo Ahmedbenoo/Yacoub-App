@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { Input } from '@/shared/components/ui/Input';
 import { Text } from '@/shared/components/ui/Text';
 import { Icon } from '@/shared/components/ui/Icon';
 import { cn } from '@/shared/lib/utils';
 import { useLayoutDirection } from '@/shared/hooks/useLayoutDirection';
 import { useResolvedColorScheme } from '@/shared/hooks/useTheme';
 import { useLocaleStore } from '@/shared/stores';
-import { getTypedFontStyle } from '@/shared/theme/fonts';
-import { typography } from '@/shared/theme/tokens';
 
 export interface SelectOption {
   value: string;
@@ -92,7 +91,7 @@ export function Select({
         )}
       >
         <Text
-          variant={compact ? 'label' : 'body'}
+          variant={compact ? 'label' : selected ? 'body' : 'caption'}
           muted={!selected && !compact}
           numberOfLines={1}
           className={cn(!compact && 'min-w-0 flex-1 shrink', compact && 'text-primary-700 dark:text-primary-300')}
@@ -126,27 +125,11 @@ export function Select({
 
             {searchable && (
               <View className="mb-3">
-                <TextInput
+                <Input
                   value={query}
                   onChangeText={setQuery}
                   placeholder={t('select.searchPlaceholder')}
-                  placeholderTextColor={isDark ? '#94A3B8' : '#64748B'}
                   autoFocus
-                  textAlign={isRtl ? 'right' : 'left'}
-                  className={cn(
-                    'min-h-[48px] rounded-xl border px-4',
-                    isDark
-                      ? 'border-slate-600 bg-slate-800 text-white'
-                      : 'border-slate-200 bg-slate-50 text-slate-900',
-                  )}
-                  style={{
-                    fontSize: typography.bodySm.fontSize,
-                    lineHeight: typography.bodySm.lineHeight,
-                    writingDirection: isRtl ? 'rtl' : 'ltr',
-                    includeFontPadding: false,
-                    paddingVertical: 12,
-                    ...getTypedFontStyle(isRtl, '400'),
-                  }}
                 />
               </View>
             )}
