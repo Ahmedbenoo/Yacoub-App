@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
@@ -37,6 +37,7 @@ export function MedicalRecordImageModal({
 
   return (
     <Modal visible={Boolean(entry?.imageUrl)} transparent animationType="fade" onRequestClose={onClose}>
+      <KeyboardAvoidingView className="flex-1" behavior="padding" enabled={Platform.OS !== 'web'}>
       <Pressable className="flex-1 justify-end bg-black/70" onPress={onClose}>
         <Pressable
           className={`rounded-t-3xl p-5 ${themeBg(isDark, 'bg-white', 'bg-slate-900')}`}
@@ -105,6 +106,7 @@ export function MedicalRecordImageModal({
           </View>
         </Pressable>
       </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

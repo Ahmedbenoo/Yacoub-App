@@ -188,7 +188,7 @@ export function BookAppointmentScreen() {
     <Screen scroll padded={false} className="px-5">
       <Header showBack title={bookingTitle} onBack={goBack} />
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="gap-4 pb-10">
+      <View className="gap-4 pb-10">
         <Card className="items-center gap-3 border-primary-600 bg-primary-600 py-6">
           {facilityKind ? (
             <View className="h-24 w-24 items-center justify-center rounded-full border-2 border-white bg-white/15">
@@ -358,7 +358,7 @@ export function BookAppointmentScreen() {
             )}
           </>
         ) : null}
-      </ScrollView>
+      </View>
 
       <Modal
         visible={authOpen && !isAuthenticated && step === 3}
@@ -368,7 +368,8 @@ export function BookAppointmentScreen() {
       >
         <KeyboardAvoidingView
           className="flex-1"
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
+          enabled={Platform.OS !== 'web'}
         >
           <Pressable
             className="flex-1 items-center justify-center bg-black/45 px-5"

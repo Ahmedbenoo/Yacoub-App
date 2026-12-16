@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Input } from '@/shared/components/ui/Input';
@@ -130,6 +130,7 @@ export function MultiSelect({
       ) : null}
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+        <KeyboardAvoidingView className="flex-1" behavior="padding" enabled={Platform.OS !== 'web'}>
         <Pressable className="flex-1 justify-end bg-black/40" onPress={close}>
           <Pressable
             className={cn('max-h-[75%] rounded-t-3xl px-5 pb-8 pt-4', isDark ? 'bg-slate-900' : 'bg-white')}
@@ -208,6 +209,7 @@ export function MultiSelect({
             <Button title={t('done')} onPress={apply} fullWidth className="mt-4" />
           </Pressable>
         </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

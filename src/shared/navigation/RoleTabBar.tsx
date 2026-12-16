@@ -1,4 +1,5 @@
-import { Pressable, Text, View, Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Keyboard, Pressable, Text, View, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useResolvedColorScheme } from '@/shared/hooks/useTheme';
@@ -69,6 +70,19 @@ export function RoleTabBar({
   const isRtl = useLocaleStore((s) => s.isRtl);
   const isDark = useResolvedColorScheme() === 'dark';
   const bottomPadding = Math.max(insets.bottom, TAB_BAR_METRICS.minBottomInset);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  if (keyboardOpen) return null;
 
   return (
     <View

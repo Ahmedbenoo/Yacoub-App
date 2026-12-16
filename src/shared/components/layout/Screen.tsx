@@ -1,4 +1,4 @@
-import { ScrollView, View, type ViewProps } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View, type ViewProps } from 'react-native';
 
 import { useLayoutDirection } from '@/shared/hooks/useLayoutDirection';
 import { cn } from '@/shared/lib/utils';
@@ -22,6 +22,7 @@ export function Screen({
   const isDark = colorScheme === 'dark';
   const { direction } = useLayoutDirection();
   const directionStyle = { direction };
+  const avoidKeyboard = Platform.OS !== 'web';
 
   const content = (
     <View
@@ -38,20 +39,27 @@ export function Screen({
     </View>
   );
 
-  if (scroll) {
-    return (
-      <ScrollView
-        className={cn('flex-1', isDark ? 'bg-slate-900' : 'bg-slate-50')}
-        style={{ flex: 1 }}
-        contentContainerStyle={[{ flexGrow: 1, paddingBottom: 24 }, directionStyle]}
-        contentContainerClassName={cn(padded && 'px-5 pb-8', className)}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {children}
-      </ScrollView>
-    );
-  }
+  const body = scroll ? (
+    <ScrollView
+      className={cn('flex-1', isDark ? 'bg-slate-900' : 'bg-slate-50')}
+      style={{ flex: 1 }}
+      contentContainerStyle={[{ flexGrow: 1, paddingBottom: 24 }, directionStyle]}
+      contentContainerClassName={cn(padded && 'px-5 pb-8', className)}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      showsVerticalScrollIndicator={false}
+    >
+      {children}
+    </ScrollView>
+  ) : (
+    content
+  );
 
-  return content;
+  if (!avoidKeyboard) return body;
+
+  return (
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      {body}
+    </KeyboardAvoidingView>
+  );
 }

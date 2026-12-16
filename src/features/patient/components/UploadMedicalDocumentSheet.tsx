@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Toast from 'react-native-toast-message';
 
@@ -162,6 +162,7 @@ export function UploadMedicalDocumentSheet({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
+      <KeyboardAvoidingView className="flex-1" behavior="padding" enabled={Platform.OS !== 'web'}>
       <View className="flex-1 justify-end bg-black/45">
         <Pressable className="flex-1" onPress={close} accessibilityRole="button" />
         <View className={`max-h-[90%] rounded-t-3xl ${themeBg(isDark, 'bg-white', 'bg-slate-900')}`}>
@@ -281,6 +282,7 @@ export function UploadMedicalDocumentSheet({
           </ScrollView>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

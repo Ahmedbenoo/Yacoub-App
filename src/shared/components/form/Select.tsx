@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Input } from '@/shared/components/ui/Input';
@@ -109,6 +109,7 @@ export function Select({
       )}
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+        <KeyboardAvoidingView className="flex-1" behavior="padding" enabled={Platform.OS !== 'web'}>
         <Pressable className="flex-1 justify-end bg-black/40" onPress={close}>
           <Pressable
             className={cn(
@@ -174,6 +175,7 @@ export function Select({
             </ScrollView>
           </Pressable>
         </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
