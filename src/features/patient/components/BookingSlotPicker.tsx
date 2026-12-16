@@ -39,6 +39,8 @@ function addMonths(date: Date, amount: number): Date {
 }
 
 const ARABIC_WEEKDAYS_FROM_SUNDAY = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+const DAY_GAP = 8;
+const VISIBLE_DAYS = 4;
 
 function weekdayLabels(locale: string, weekStartsOn: number): string[] {
   return Array.from({ length: 7 }, (_, index) => {
@@ -99,6 +101,9 @@ export function BookingSlotPicker({
   const [visibleMonth, setVisibleMonth] = useState(() =>
     startOfMonth(dayKey ? parseDayKey(dayKey) : days[0] ? parseDayKey(days[0].key) : new Date()),
   );
+  const [stripWidth, setStripWidth] = useState(0);
+  const chipWidth =
+    stripWidth > 0 ? Math.floor((stripWidth - DAY_GAP * (VISIBLE_DAYS - 1)) / VISIBLE_DAYS) : 72;
 
   useEffect(() => {
     if (!days.length) {
@@ -112,10 +117,8 @@ export function BookingSlotPicker({
       setActiveDay(dayKey);
       return;
     }
-    if (!activeDay || activeDay < firstKey || activeDay > lastKey) {
-      setActiveDay(firstKey);
-    }
-  }, [activeDay, dayKey, days]);
+    setActiveDay((current) => (!current || current < firstKey || current > lastKey ? firstKey : current));
+  }, [dayKey, days]);
 
   useEffect(() => {
     if (activeDay) onDayChange?.(activeDay);
@@ -177,9 +180,16 @@ export function BookingSlotPicker({
       {showDay ? (
       <View className="gap-2.5">
         <View className="flex-row items-center justify-between">
-          <Text variant="label" muted>
-            {t('booking.pickDay')}
-          </Text>
+          <View className="min-w-0 flex-1 pe-3">
+            <Text variant="label" muted>
+              {t('booking.pickDay')}
+            </Text>
+            {activeDay ? (
+              <Text variant="caption" className="text-primary-700 dark:text-primary-300">
+                {new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(parseDayKey(activeDay))}
+              </Text>
+            ) : null}
+          </View>
           <Pressable
             testID="booking-calendar-toggle"
             accessibilityRole="button"
@@ -202,43 +212,54 @@ export function BookingSlotPicker({
           </Pressable>
         </View>
 
-        <ScrollView
-          horizontal
-          nestedScrollEnabled
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2"
-        >
-          {days.map((day) => {
-            const date = parseDayKey(day.key);
-            const selected = day.key === activeDay;
-            return (
-              <Pressable
-                key={day.key}
-                testID={`booking-day-chip-${day.key}`}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                onPress={() => handleSelectDay(day.key, true)}
-                className={cn(
-                  'min-w-[68px] items-center rounded-2xl border px-3 py-2',
-                  selected
-                    ? 'border-primary-600 bg-primary-600'
-                    : themeBg(isDark, 'border-slate-200 bg-white', 'border-slate-700 bg-slate-800'),
-                )}
-              >
-                <Text
-                  variant="caption"
-                  className={selected ? 'text-white/85' : undefined}
-                  muted={!selected}
+        <View className="overflow-hidden" onLayout={(event) => setStripWidth(event.nativeEvent.layout.width)}>
+          <ScrollView
+            horizontal
+            nestedScrollEnabled
+            showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            snapToInterval={chipWidth + DAY_GAP}
+            snapToAlignment="start"
+            disableIntervalMomentum
+            contentContainerStyle={{ gap: DAY_GAP, alignItems: 'stretch' }}
+          >
+            {days.map((day) => {
+              const date = parseDayKey(day.key);
+              const selected = day.key === activeDay;
+              return (
+                <Pressable
+                  key={day.key}
+                  testID={`booking-day-chip-${day.key}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  onPress={() => handleSelectDay(day.key, true)}
+                  style={{ width: chipWidth, height: 86 }}
+                  className={cn(
+                    'items-center justify-center rounded-2xl px-1',
+                    selected
+                      ? 'bg-primary-600'
+                      : themeBg(isDark, 'bg-primary-50', 'bg-slate-800'),
+                  )}
                 >
-                  {dayChipCaption(date, locale, t('booking.today'), t('booking.tomorrow'))}
-                </Text>
-                <Text variant="titleSm" className={selected ? 'text-white' : undefined}>
-                  {date.getDate()}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+                  <Text
+                    variant="caption"
+                    numberOfLines={1}
+                    className={cn('text-center', selected ? 'text-white' : 'text-primary-800 dark:text-primary-200')}
+                  >
+                    {dayChipCaption(date, locale, t('booking.today'), t('booking.tomorrow'))}
+                  </Text>
+                  <Text
+                    variant="titleSm"
+                    className={cn('text-center', selected ? 'text-white' : 'text-slate-900 dark:text-slate-50')}
+                    style={{ fontSize: 22, lineHeight: 28 }}
+                  >
+                    {date.getDate()}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
 
         {calendarOpen ? (
           <View
