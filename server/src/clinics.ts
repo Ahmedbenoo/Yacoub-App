@@ -322,6 +322,7 @@ export async function seedClinicDetails(): Promise<void> {
 }
 
 export async function listClinicsForUser(userId: string, baseUrl: string): Promise<PublicClinic[]> {
+  await syncOwnerPlaceKind(userId);
   const result = await db.query<ClinicRow>(
     `SELECT * FROM clinics
      WHERE id IN (SELECT clinic_id FROM memberships WHERE user_id = $1)
@@ -457,8 +458,15 @@ export async function updateClinic(userId: string, clinicId: string, patch: Clin
 
 export async function deactivateClinic(userId: string, clinicId: string): Promise<void> {
   await requireClinicAdmin(userId, clinicId);
+  const owner = await db.query<{ owner_user_id: string | null }>(
+    'SELECT owner_user_id FROM clinics WHERE id = $1',
+    [clinicId],
+  );
   await db.query('UPDATE clinics SET is_active = false, updated_at = now() WHERE id = $1', [clinicId]);
   await db.query('UPDATE doctors SET is_active = false, updated_at = now() WHERE clinic_id = $1', [clinicId]);
+  if (owner.rows[0]?.owner_user_id) {
+    await syncOwnerPlaceKind(owner.rows[0].owner_user_id);
+  }
 }
 
 export async function seedClinicOwners(): Promise<void> {
@@ -484,11 +492,10 @@ export async function addOwnerClinic(
   const owned = await db.query<{ id: string }>('SELECT id FROM clinics WHERE owner_user_id = $1 AND is_active = true', [userId]);
   if (!owned.rows[0]) throw httpError(403, 'NOT_A_CENTER', 'Only a clinic owner can add another branch');
   const id = `clinic-${randomUUID()}`;
-  await db.query(`UPDATE clinics SET place_kind = 'center' WHERE owner_user_id = $1`, [userId]);
   await db.query(
     `INSERT INTO clinics (
        id, name, name_ar, phone, street, city, location_url, specialty, is_active, approval_status, owner_user_id, place_kind
-     ) VALUES ($1, $2, $2, $3, $4, $5, $6, $7, false, 'pending', $8, 'center')`,
+     ) VALUES ($1, $2, $2, $3, $4, $5, $6, $7, false, 'pending', $8, 'clinic')`,
     [id, input.name.trim(), input.phone.trim(), input.street.trim(), input.city.trim(), input.locationUrl?.trim() || null, input.specialty.trim(), userId],
   );
   await db.query(
@@ -496,8 +503,37 @@ export async function addOwnerClinic(
      ON CONFLICT (user_id, clinic_id, role) DO NOTHING`,
     [`mem-${id}`, userId, id],
   );
+  await syncOwnerPlaceKind(userId);
   const row = await clinicById(id);
   return toPublicClinic(row!, baseUrl);
+}
+
+/** Clinic stays a clinic until the owner has more than two branches; then it is treated as a center. */
+export async function syncOwnerPlaceKind(userId: string): Promise<void> {
+  const owned = await db.query<{ id: string; place_kind: string | null }>(
+    `SELECT id, place_kind FROM clinics
+     WHERE owner_user_id = $1
+       AND (is_active = true OR approval_status = 'pending')
+       AND coalesce(place_kind, 'clinic') IN ('clinic', 'center')`,
+    [userId],
+  );
+  const kind = owned.rows.length > 2 ? 'center' : 'clinic';
+  if (!owned.rows.length) return;
+  await db.query(
+    `UPDATE clinics SET place_kind = $2, updated_at = now()
+     WHERE owner_user_id = $1
+       AND coalesce(place_kind, 'clinic') IN ('clinic', 'center')`,
+    [userId, kind],
+  );
+}
+
+export async function syncAllOwnerPlaceKinds(): Promise<void> {
+  const owners = await db.query<{ owner_user_id: string }>(
+    `SELECT DISTINCT owner_user_id FROM clinics WHERE owner_user_id IS NOT NULL`,
+  );
+  for (const row of owners.rows) {
+    await syncOwnerPlaceKind(row.owner_user_id);
+  }
 }
 
 export async function ensureClinicPhotos(): Promise<void> {
@@ -562,6 +598,7 @@ export async function approveClinic(userId: string, clinicId: string, baseUrl: s
     `UPDATE clinics SET approval_status = 'approved', is_active = true, updated_at = now() WHERE id = $1`,
     [clinicId],
   );
+  if (row.owner_user_id) await syncOwnerPlaceKind(row.owner_user_id);
   return getClinic(clinicId, baseUrl);
 }
 

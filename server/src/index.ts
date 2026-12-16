@@ -8,7 +8,7 @@ import cors from 'cors';
 import express from 'express';
 import { z } from 'zod';
 
-import { getClinic, listClinicsForUser, searchClinics, updateClinic, deactivateClinic, addOwnerClinic, approveClinic, listPendingClinics, listClinicCities, ensureClinicPhotos } from './clinics.js';
+import { getClinic, listClinicsForUser, searchClinics, updateClinic, deactivateClinic, addOwnerClinic, approveClinic, listPendingClinics, listClinicCities, ensureClinicPhotos, syncAllOwnerPlaceKinds } from './clinics.js';
 import { migrate } from './db.js';
 import { seedDemoClinics, seedDemoLabsAndRadiology } from './demo-clinics.js';
 import {
@@ -2600,6 +2600,7 @@ try {
   await seedDemoClinics();
   await seedDemoLabsAndRadiology();
   await ensureClinicPhotos();
+  await syncAllOwnerPlaceKinds();
   console.log('Demo clinics ready');
 } catch (error) {
   console.error('Demo seed failed', error);

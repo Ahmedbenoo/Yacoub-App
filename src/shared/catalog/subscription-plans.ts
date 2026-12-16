@@ -8,18 +8,24 @@ export interface SubscriptionPlan {
   features: { ar: string[]; en: string[] };
 }
 
+export const CENTER_BRANCH_THRESHOLD = 2;
+
+export function isTreatedAsCenter(clinicCount: number): boolean {
+  return clinicCount > CENTER_BRANCH_THRESHOLD;
+}
+
 export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   {
     id: 'clinic',
     monthly: 1000,
     name: { ar: 'عيادة', en: 'Clinic' },
     detail: {
-      ar: 'فرع واحد، لحد 3 دكاترة، وسكرتارية بلا حد',
-      en: 'One branch, up to 3 doctors, and unlimited secretaries',
+      ar: 'لحد فرعين. أكتر من كده بتتعامل معاملة المركز',
+      en: 'Up to two branches. More than that is treated as a center',
     },
     features: {
-      ar: ['فرع واحد', 'حتى 3 دكاترة', 'سكرتارية بلا حد'],
-      en: ['One branch', 'Up to 3 doctors', 'Unlimited secretaries'],
+      ar: ['حتى فرعين', 'حتى 3 دكاترة', 'سكرتارية بلا حد'],
+      en: ['Up to two branches', 'Up to 3 doctors', 'Unlimited secretaries'],
     },
   },
   {
@@ -27,12 +33,12 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     monthly: 1800,
     name: { ar: 'مركز', en: 'Center' },
     detail: {
-      ar: 'لحد فرعين. الفرع الجديد يفضل معلّق لحد الاعتماد',
-      en: 'Up to two branches. A new branch stays pending until approval',
+      ar: 'لما العيادة يبقى ليها أكتر من فرعين. الفرع الجديد يفضل معلّق لحد الاعتماد',
+      en: 'When a clinic has more than two branches. A new branch stays pending until approval',
     },
     features: {
-      ar: ['حتى فرعين', 'الفرع الجديد معلّق لحين الاعتماد', 'سكرتارية بلا حد'],
-      en: ['Up to two branches', 'New branch stays pending until approval', 'Unlimited secretaries'],
+      ar: ['أكتر من فرعين', 'تقارير مجمّعة للفروع', 'موظفين الحسابات'],
+      en: ['More than two branches', 'Combined branch reports', 'Accounts staff'],
     },
   },
   {
@@ -63,9 +69,8 @@ export function formatEgp(amount: number): string {
   return `${amount.toLocaleString('en-US')} ج.م`;
 }
 
-export function planForClinicCount(count: number, hasCenter: boolean): SubscriptionPlanId {
-  if (count > 2) return 'network';
-  if (hasCenter) return 'center';
+export function planForClinicCount(count: number, _hasCenter = false): SubscriptionPlanId {
+  if (isTreatedAsCenter(count)) return 'center';
   return 'clinic';
 }
 

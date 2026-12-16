@@ -371,8 +371,40 @@ export function unassignUserClinic(userId: string, clinicId: string) {
   userClinicIds[userId] = (userClinicIds[userId] ?? []).filter((id) => id !== clinicId);
 }
 
+function ownerBranchClinics(userId: string): Clinic[] {
+  return mockClinics.filter(
+    (clinic) =>
+      clinic.ownerUserId === userId &&
+      (clinic.isActive || clinic.approvalStatus === 'pending') &&
+      clinic.specialty !== 'Clinical Pathology' &&
+      clinic.specialty !== 'Radiology',
+  );
+}
+
+function syncOwnerPlaceKind(userId: string) {
+  const owned = ownerBranchClinics(userId);
+  const asCenter = owned.length > 2;
+  let organization = organizations.find((item) => item.ownerUserId === userId);
+  if (asCenter && !organization) {
+    organization = {
+      id: `org-${userId}`,
+      name: owned[0]?.name ?? 'مركز',
+      ownerUserId: userId,
+    };
+    organizations.push(organization);
+  }
+  for (const clinic of owned) {
+    clinic.placeKind = asCenter ? 'center' : 'clinic';
+    if (asCenter && organization) clinic.organizationId = organization.id;
+  }
+  if (!asCenter) {
+    const index = organizations.findIndex((item) => item.ownerUserId === userId);
+    if (index >= 0) organizations.splice(index, 1);
+  }
+}
+
 export function ownerHasCenter(userId: string): boolean {
-  return organizations.some((organization) => organization.ownerUserId === userId);
+  return ownerBranchClinics(userId).length > 2;
 }
 
 function buildClinic(input: {
@@ -432,20 +464,9 @@ export function createOwnedPlace(input: {
   openingHours?: string;
   consultationFee?: number;
 }): Clinic {
-  let organizationId: string | undefined;
-
-  if (input.placeKind === 'center') {
-    organizationId = `org-${Date.now()}`;
-    organizations.push({
-      id: organizationId,
-      name: input.placeName,
-      ownerUserId: input.ownerUserId,
-    });
-  }
-
   const clinic = buildClinic({
     ownerUserId: input.ownerUserId,
-    name: input.placeKind === 'center' ? input.clinicName || input.placeName : input.placeName,
+    name: input.placeName,
     phone: input.phone,
     street: input.street,
     city: input.city,
@@ -453,11 +474,12 @@ export function createOwnedPlace(input: {
     specialty: input.specialty,
     openingHours: input.openingHours,
     consultationFee: input.consultationFee,
-    organizationId,
   });
 
+  clinic.placeKind = 'clinic';
   mockClinics.push(clinic);
   assignUserClinic(input.ownerUserId, clinic.id);
+  syncOwnerPlaceKind(input.ownerUserId);
   return clinic;
 }
 
@@ -470,19 +492,20 @@ export function addClinicForOwner(input: {
   locationUrl?: string;
   specialty: string;
 }): Clinic {
-  const organization = organizations.find((item) => item.ownerUserId === input.ownerUserId);
-  if (!organization) {
-    throw { code: 'NOT_A_CENTER', message: 'Only a center owner can add another clinic' };
+  const ownsClinic = mockClinics.some((clinic) => clinic.ownerUserId === input.ownerUserId);
+  if (!ownsClinic) {
+    throw { code: 'NOT_A_CENTER', message: 'Only a clinic owner can add another branch' };
   }
 
   const clinic = buildClinic({
     ...input,
-    organizationId: organization.id,
   });
   clinic.isActive = false;
   clinic.approvalStatus = 'pending';
+  clinic.placeKind = 'clinic';
   mockClinics.push(clinic);
   assignUserClinic(input.ownerUserId, clinic.id);
+  syncOwnerPlaceKind(input.ownerUserId);
   return clinic;
 }
 
@@ -504,6 +527,7 @@ export function approveClinic(id: string): Clinic {
   clinic.isActive = true;
   clinic.approvalStatus = 'approved';
   clinic.updatedAt = new Date().toISOString();
+  if (clinic.ownerUserId) syncOwnerPlaceKind(clinic.ownerUserId);
   return clinic;
 }
 
@@ -582,6 +606,7 @@ export function searchClinicsSync(filters: ClinicFilters = {}): PaginatedRespons
 export const mockClinicsService = {
   async listForUser(userId: string): Promise<Clinic[]> {
     await sleep(300);
+    syncOwnerPlaceKind(userId);
     const ids = listAssignedClinicIds(userId);
     return mockClinics.filter((clinic) => ids.includes(clinic.id) && clinic.isActive);
   },

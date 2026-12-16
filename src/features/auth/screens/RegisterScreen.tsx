@@ -34,12 +34,11 @@ import {
   type RegisterFormData,
 } from '@/features/auth/schemas/auth.schemas';
 
-type AccountKind = 'doctor' | 'clinic' | 'center' | 'lab' | 'radiology' | 'patient' | 'nurse';
+type AccountKind = 'doctor' | 'clinic' | 'lab' | 'radiology' | 'patient' | 'nurse';
 type RegisterStep = 'choose' | 'doctor' | 'patient';
 
 const ACCOUNT_KINDS: { kind: AccountKind; icon: string }[] = [
   { kind: 'patient', icon: '👤' },
-  { kind: 'center', icon: '🏢' },
   { kind: 'clinic', icon: '🏥' },
   { kind: 'doctor', icon: '🩺' },
   { kind: 'lab', icon: '🧪' },
@@ -75,7 +74,7 @@ export function RegisterScreen() {
   };
 
   const handleKind = (kind: AccountKind) => {
-    if (kind === 'clinic' || kind === 'center' || kind === 'lab' || kind === 'radiology') {
+    if (kind === 'clinic' || kind === 'lab' || kind === 'radiology') {
       router.push(`/(auth)/register-clinic?kind=${kind}` as never);
       return;
     }

@@ -151,8 +151,9 @@ export async function registerOwnerAccount(input: {
   const facilitySpecialty = input.placeKind === 'lab' || input.placeKind === 'radiology'
     ? FACILITY_SPECIALTY[input.placeKind]
     : input.specialty?.trim() || '';
-  const clinicName = (input.placeKind === 'center' ? input.clinicName || input.placeName : input.placeName).trim();
+  const clinicName = input.placeName.trim();
   const clinicPhone = normalizePhone(input.clinicPhone || '') || phone;
+  const storedKind = input.placeKind === 'center' ? 'clinic' : input.placeKind;
   const clinicId = await insertClinic({
     ownerId: userId,
     name: clinicName,
@@ -163,7 +164,7 @@ export async function registerOwnerAccount(input: {
     specialty: facilitySpecialty,
     openingHours: input.openingHours?.trim() || (facilitySpecialty ? '٩ صباحاً – ٥ مساءً' : undefined),
     consultationFee: input.consultationFee,
-    placeKind: input.placeKind,
+    placeKind: storedKind,
   });
   await db.query(`INSERT INTO memberships (id, user_id, clinic_id, role) VALUES ($1, $2, $3, 'admin')`, [
     `mem-${userId}-admin`,

@@ -13,9 +13,7 @@ export function AdminPlansScreen() {
   const locale = useLocaleStore((state) => state.locale);
   const clinicsQuery = useUserClinicsQuery();
   const clinicCount = clinicsQuery.data?.length ?? 0;
-  const clinics = clinicsQuery.data ?? [];
-  const hasCenter = clinics.some((clinic) => clinic.placeKind === 'center');
-  const activePlan = planForClinicCount(clinicCount, hasCenter);
+  const activePlan = planForClinicCount(clinicCount);
   const ar = locale === 'ar';
   const lang = ar ? 'ar' : 'en';
 

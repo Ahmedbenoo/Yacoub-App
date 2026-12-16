@@ -30,7 +30,9 @@ export function SubscriptionPlansCard({ activeId, onlyId }: SubscriptionPlansCar
   const isDark = useResolvedColorScheme() === 'dark';
   const { rowStyle } = useLayoutDirection();
   const lang = locale === 'ar' ? 'ar' : 'en';
-  const plans = onlyId ? SUBSCRIPTION_PLANS.filter((plan) => plan.id === onlyId) : SUBSCRIPTION_PLANS;
+  const plans = (
+    onlyId ? SUBSCRIPTION_PLANS.filter((plan) => plan.id === onlyId) : SUBSCRIPTION_PLANS
+  ).filter((plan) => plan.id !== 'network');
   const monthLabel = lang === 'ar' ? 'شهر' : 'month';
   const yearLabel = lang === 'ar' ? 'سنويًا' : 'billed annually';
   const giftLabel = lang === 'ar' ? 'شهرين هدية' : '2 months free';

@@ -26,15 +26,16 @@ export function RegisterClinicScreen() {
   const registerOwner = useRegisterOwnerMutation();
   const params = useLocalSearchParams<{ kind?: string | string[] }>();
   const kindParam = Array.isArray(params.kind) ? params.kind[0] : params.kind;
+  // Center is not a signup type: a clinic is treated as a center only after more than two branches.
   const lockedKind =
-    kindParam === 'center' || kindParam === 'clinic' || kindParam === 'lab' || kindParam === 'radiology'
+    kindParam === 'clinic' || kindParam === 'lab' || kindParam === 'radiology'
       ? kindParam
-      : null;
+      : 'clinic';
 
   const { control, handleSubmit, watch, setValue } = useForm<RegisterOwnerFormData>({
     resolver: zodResolver(registerOwnerSchema),
     defaultValues: {
-      placeKind: lockedKind ?? 'clinic',
+      placeKind: lockedKind,
       firstName: '',
       lastName: '',
       phone: '',
@@ -49,35 +50,27 @@ export function RegisterClinicScreen() {
   const practices = watch('practices');
 
   useEffect(() => {
-    if (lockedKind) setValue('placeKind', lockedKind);
+    setValue('placeKind', lockedKind);
   }, [lockedKind, setValue]);
 
   const title =
-    lockedKind === 'center'
-      ? t('owner.centerTitle')
-      : lockedKind === 'lab'
-        ? t('owner.labTitle')
-        : lockedKind === 'radiology'
-          ? t('owner.radiologyTitle')
-          : lockedKind === 'clinic'
-            ? t('owner.clinicTitle')
-            : t('owner.title');
+    lockedKind === 'lab'
+      ? t('owner.labTitle')
+      : lockedKind === 'radiology'
+        ? t('owner.radiologyTitle')
+        : t('owner.clinicTitle');
   const nameLabel =
-    placeKind === 'center'
-      ? t('owner.centerName')
-      : placeKind === 'lab'
-        ? t('owner.labName')
-        : placeKind === 'radiology'
-          ? t('owner.radiologyName')
-          : t('owner.clinicName');
+    placeKind === 'lab'
+      ? t('owner.labName')
+      : placeKind === 'radiology'
+        ? t('owner.radiologyName')
+        : t('owner.clinicName');
   const submitTitle =
-    placeKind === 'center'
-      ? t('owner.submitCenter')
-      : placeKind === 'lab'
-        ? t('owner.submitLab')
-        : placeKind === 'radiology'
-          ? t('owner.submitRadiology')
-          : t('owner.submit');
+    placeKind === 'lab'
+      ? t('owner.submitLab')
+      : placeKind === 'radiology'
+        ? t('owner.submitRadiology')
+        : t('owner.submit');
   const facilitySpecialty =
     placeKind === 'lab' ? 'Clinical Pathology' : placeKind === 'radiology' ? 'Radiology' : '  ';
 
@@ -98,20 +91,6 @@ export function RegisterClinicScreen() {
             {t('owner.subtitle')}
           </Text>
         </View>
-
-        {lockedKind ? null : (
-          <Card className="gap-3">
-            <Text variant="label">{t('owner.placeKind')}</Text>
-            <SegmentedControl
-              options={[
-                { value: 'clinic', label: t('owner.singleClinic') },
-                { value: 'center', label: t('owner.center') },
-              ]}
-              value={placeKind}
-              onChange={(value) => setValue('placeKind', value)}
-            />
-          </Card>
-        )}
 
         <Card className="gap-4">
           <FormInput control={control} name="firstName" label={t('register.firstName')} />
@@ -158,7 +137,7 @@ export function RegisterClinicScreen() {
               phone: data.phone.trim(),
               gender: 'male',
               password: data.password,
-              placeKind: data.placeKind,
+              placeKind: data.placeKind === 'center' ? 'clinic' : data.placeKind,
               placeName: data.placeName.trim(),
               clinicPhone: data.phone.trim(),
               practices: data.practices,
