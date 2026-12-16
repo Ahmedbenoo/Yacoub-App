@@ -39,7 +39,8 @@ export type AppIconName =
   | 'wallet'
   | 'instapay'
   | 'trash'
-  | 'copy';
+  | 'copy'
+  | 'close';
 
 const ICON_MAP = {
   dashboard: { ios: 'square.grid.2x2.fill', android: 'dashboard', web: 'dashboard' },
@@ -78,6 +79,7 @@ const ICON_MAP = {
   instapay: { ios: 'bolt.fill', android: 'flash_on', web: 'flash_on' },
   trash: { ios: 'trash.fill', android: 'delete', web: 'delete' },
   copy: { ios: 'doc.on.doc', android: 'content_copy', web: 'content_copy' },
+  close: { ios: 'xmark', android: 'close', web: 'close' },
 } as const;
 
 interface IconProps {

@@ -43,6 +43,7 @@ export function BookAppointmentScreen() {
   const id = useRouteIdParam();
   const { t } = useTranslation(['patient', 'common', 'auth']);
   const locale = useLocaleStore((s) => s.locale);
+  const isRtl = useLocaleStore((s) => s.isRtl);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isDark = useResolvedColorScheme() === 'dark';
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
@@ -376,25 +377,30 @@ export function BookAppointmentScreen() {
             <Pressable
               testID="booking-auth-popup"
               className="max-h-[86%] w-full overflow-hidden rounded-2xl"
-              style={{ backgroundColor: isDark ? '#0F172A' : '#FFFFFF' }}
+              style={{ backgroundColor: isDark ? '#0F172A' : '#FFFFFF', direction: isRtl ? 'rtl' : 'ltr' }}
               onPress={(event) => event.stopPropagation()}
             >
+              <View className="items-end px-3 pt-3">
+                <Pressable
+                  testID="booking-auth-close"
+                  onPress={() => setAuthOpen(false)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common:close')}
+                  hitSlop={8}
+                  className="h-9 w-9 items-center justify-center rounded-full"
+                  style={{ backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }}
+                >
+                  <Icon name="close" size={18} color={isDark ? '#E2E8F0' : '#334155'} />
+                </Pressable>
+              </View>
               <ScrollView
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
-                contentContainerClassName="gap-3 p-3"
+                contentContainerClassName="gap-3 px-3 pb-3"
               >
                 <BookingAuthCard
                   clinicId={doctor.clinicId}
                   onAuthenticated={() => setAuthOpen(false)}
-                />
-                <Button
-                  title={t('common:cancel')}
-                  testID="booking-auth-close"
-                  variant="outline"
-                  onPress={() => setAuthOpen(false)}
-                  fullWidth
-                  size="lg"
                 />
               </ScrollView>
             </Pressable>
