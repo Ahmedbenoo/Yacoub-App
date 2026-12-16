@@ -106,7 +106,7 @@ export function RegisterScreen() {
       <Header showBack onBack={handleBack} title={title} titleVariant="titleLg" />
       <View className="pb-8">
         <View className="mb-3 items-center">
-          <Text variant="caption" muted className="text-center">
+          <Text variant="bodySm" muted className="text-center">
             {subtitle}
           </Text>
         </View>
