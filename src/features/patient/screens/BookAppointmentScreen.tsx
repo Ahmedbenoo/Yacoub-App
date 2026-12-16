@@ -146,37 +146,47 @@ export function BookAppointmentScreen() {
       <Header showBack title={bookingTitle} onBack={goBack} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="gap-4 pb-10">
-        <Card className="flex-row items-center gap-3 border-primary-600 bg-primary-600 py-3">
+        <Card className="items-center gap-3 border-primary-600 bg-primary-600 py-6">
           {facilityKind ? (
-            <View className="h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-white/15">
-              <Icon name={facilityKind === 'lab' ? 'lab' : 'radiology'} size={22} color="#FFFFFF" />
+            <View className="h-24 w-24 items-center justify-center rounded-full border-2 border-white bg-white/15">
+              <Icon name={facilityKind === 'lab' ? 'lab' : 'radiology'} size={36} color="#FFFFFF" />
             </View>
           ) : (
             <Avatar
               firstName={doctor.firstName}
               lastName={doctor.lastName}
-              size="md"
+              size="xl"
               imageUrl={doctor.avatarUrl}
-              className="h-12 w-12 border-2 border-white"
+              className="h-24 w-24 border-2 border-white"
             />
           )}
-          <View className="min-w-0 flex-1 gap-1">
-            <Text variant="titleSm" className="text-white" numberOfLines={1}>
+          <View className="items-center gap-2">
+            <Text variant="titleSm" className="text-center text-white">
               {placeName}
             </Text>
-            <View className="flex-row flex-wrap items-center gap-2">
-              <Badge
-                label={formatSpecialty(doctor.specialty, t)}
-                className="bg-white"
-                textClassName="text-slate-800"
-              />
-              {selectedDayLabel && step > 1 ? (
-                <Text variant="caption" className="text-white/90">
-                  {selectedDayLabel}
-                  {selectedSlot ? ` · ${formatSlotTime(selectedSlot, locale)}` : ''}
+            <Badge
+              label={formatSpecialty(doctor.specialty, t)}
+              className="bg-white"
+              textClassName="text-slate-800"
+            />
+            {facilityKind ? (
+              <Text variant="bodySm" className="px-4 text-center text-white/90">
+                {t('booking.facilityHint')}
+              </Text>
+            ) : (
+              <View className="flex-row items-center justify-center gap-1">
+                <Icon name="location" size={14} color="#FFFFFF" />
+                <Text variant="bodySm" className="text-center text-white/90">
+                  {doctor.branchName}
                 </Text>
-              ) : null}
-            </View>
+              </View>
+            )}
+            {selectedDayLabel && step > 1 ? (
+              <Text variant="caption" className="text-center text-white/90">
+                {selectedDayLabel}
+                {selectedSlot ? ` · ${formatSlotTime(selectedSlot, locale)}` : ''}
+              </Text>
+            ) : null}
           </View>
         </Card>
 
