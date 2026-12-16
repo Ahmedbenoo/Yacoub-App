@@ -41,12 +41,13 @@ import type { Appointment } from '@/shared/types/models/appointment';
 
 export function BookAppointmentScreen() {
   const id = useRouteIdParam();
-  const { t } = useTranslation(['patient', 'common']);
+  const { t } = useTranslation(['patient', 'common', 'auth']);
   const locale = useLocaleStore((s) => s.locale);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [step, setStep] = useState(1);
+  const [authOpen, setAuthOpen] = useState(false);
   const [booked, setBooked] = useState<Appointment | null>(null);
 
   const { data: doctor, isLoading: doctorLoading, isError: doctorError, refetch } = useDoctorDetailQuery(id ?? '');
@@ -308,26 +309,54 @@ export function BookAppointmentScreen() {
               />
               <FormInput control={control} name="notes" label={t('booking.notes')} />
             </Card>
-            <Button
-              title={t('common:back')}
-              testID="booking-step-back"
-              variant="outline"
-              onPress={() => setStep(2)}
-              fullWidth
-              size="lg"
-            />
             {isAuthenticated ? (
-              <Button
-                title={t('booking.confirm')}
-                testID="booking-submit"
-                onPress={onSubmit}
-                loading={bookMutation.isPending}
-                disabled={!selectedSlot}
-                fullWidth
-                size="lg"
-              />
+              <>
+                <Button
+                  title={t('common:back')}
+                  testID="booking-step-back"
+                  variant="outline"
+                  onPress={() => setStep(2)}
+                  fullWidth
+                  size="lg"
+                />
+                <Button
+                  title={t('booking.confirm')}
+                  testID="booking-submit"
+                  onPress={onSubmit}
+                  loading={bookMutation.isPending}
+                  disabled={!selectedSlot}
+                  fullWidth
+                  size="lg"
+                />
+              </>
             ) : (
-              <BookingAuthCard clinicId={doctor.clinicId} />
+              <>
+                <View className="flex-row gap-2">
+                  <View className="flex-1">
+                    <Button
+                      title={t('common:back')}
+                      testID="booking-step-back"
+                      variant="outline"
+                      onPress={() => {
+                        setAuthOpen(false);
+                        setStep(2);
+                      }}
+                      fullWidth
+                      size="lg"
+                    />
+                  </View>
+                  <View className="flex-1">
+                    <Button
+                      title={t('auth:bookingAuth.submit')}
+                      testID="booking-auth-open"
+                      onPress={() => setAuthOpen(true)}
+                      fullWidth
+                      size="lg"
+                    />
+                  </View>
+                </View>
+                {authOpen ? <BookingAuthCard clinicId={doctor.clinicId} /> : null}
+              </>
             )}
           </>
         ) : null}
