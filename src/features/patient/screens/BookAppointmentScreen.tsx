@@ -37,6 +37,7 @@ import { ErrorState } from '@/shared/components/feedback/ErrorState';
 import { Spinner } from '@/shared/components/feedback/Spinner';
 import { useRouteIdParam } from '@/shared/navigation/routes';
 import { useAuthStore, useLocaleStore } from '@/shared/stores';
+import type { Appointment } from '@/shared/types/models/appointment';
 
 export function BookAppointmentScreen() {
   const id = useRouteIdParam();
@@ -46,6 +47,7 @@ export function BookAppointmentScreen() {
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [step, setStep] = useState(1);
+  const [booked, setBooked] = useState<Appointment | null>(null);
 
   const { data: doctor, isLoading: doctorLoading, isError: doctorError, refetch } = useDoctorDetailQuery(id ?? '');
   const { data: availability, isLoading: availLoading } = useDoctorAvailabilityQuery(id ?? '');
@@ -129,12 +131,50 @@ export function BookAppointmentScreen() {
         notes: data.notes,
       },
       {
-        onSuccess: () => router.replace('/(patient)/(tabs)/appointments' as never),
+        onSuccess: (appointment) => setBooked(appointment),
       },
     );
   });
 
   const placeName = facilityKind ? clinicName : formatDoctorTitle(doctor.firstName, doctor.lastName, t);
+
+  if (booked) {
+    const bookedDate = new Date(booked.scheduledAt);
+    return (
+      <Screen scroll padded={false} className="px-5">
+        <Header title={t('booking.bookedTitle')} />
+        <View className="gap-4 pb-10">
+          <Card testID="booking-success-day-card" className="items-center gap-2 border-primary-600 bg-primary-600 py-6">
+            <Text variant="caption" className="text-center text-white/90">
+              {t('booking.bookedDay')}
+            </Text>
+            <Text variant="titleSm" className="text-center text-white">
+              {new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(bookedDate)}
+            </Text>
+            <Text variant="titleSm" className="text-center text-white" style={{ fontSize: 36, lineHeight: 42 }}>
+              {bookedDate.getDate()}
+            </Text>
+            <Text variant="bodySm" className="text-center text-white/90">
+              {new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(bookedDate)}
+            </Text>
+            <Text variant="bodySm" className="text-center text-white">
+              {formatSlotTime(booked.scheduledAt, locale)}
+            </Text>
+            <Text variant="bodySm" className="px-4 text-center text-white/90">
+              {placeName}
+            </Text>
+          </Card>
+          <Button
+            title={t('booking.viewAppointments')}
+            testID="booking-view-appointments"
+            onPress={() => router.replace('/(patient)/(tabs)/appointments' as never)}
+            fullWidth
+            size="lg"
+          />
+        </View>
+      </Screen>
+    );
+  }
   const selectedDayLabel = selectedDay
     ? new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }).format(
         new Date(`${selectedDay}T00:00:00`),
@@ -203,6 +243,7 @@ export function BookAppointmentScreen() {
               selectedSlot={selectedSlot}
               onSelect={handleSelectSlot}
               mode="day"
+              dayCards="single"
               dayKey={selectedDay ?? undefined}
               onDayChange={handleDayChange}
             />

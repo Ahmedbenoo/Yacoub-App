@@ -23,6 +23,7 @@ interface BookingSlotPickerProps {
   mode?: 'all' | 'day' | 'time';
   dayKey?: string;
   onDayChange?: (dayKey: string) => void;
+  dayCards?: 'strip' | 'single';
 }
 
 function parseDayKey(key: string): Date {
@@ -89,6 +90,7 @@ export function BookingSlotPicker({
   mode = 'all',
   dayKey,
   onDayChange,
+  dayCards = 'strip',
 }: BookingSlotPickerProps) {
   const { t } = useTranslation('patient');
   const locale = useLocaleStore((s) => s.locale);
@@ -212,6 +214,28 @@ export function BookingSlotPicker({
           </Pressable>
         </View>
 
+        {dayCards === 'single' && activeDay ? (
+          <View
+            testID="booking-selected-day-card"
+            className="items-center rounded-2xl bg-primary-600 px-4 py-5"
+          >
+            <Text variant="label" className="text-center text-white">
+              {dayChipCaption(parseDayKey(activeDay), locale, t('booking.today'), t('booking.tomorrow'))}
+            </Text>
+            <Text
+              variant="titleSm"
+              className="text-center text-white"
+              style={{ fontSize: 32, lineHeight: 38 }}
+            >
+              {parseDayKey(activeDay).getDate()}
+            </Text>
+            <Text variant="caption" className="text-center text-white/90">
+              {new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(parseDayKey(activeDay))}
+            </Text>
+          </View>
+        ) : null}
+
+        {dayCards === 'strip' ? (
         <View className="overflow-hidden" onLayout={(event) => setStripWidth(event.nativeEvent.layout.width)}>
           <ScrollView
             horizontal
@@ -260,6 +284,7 @@ export function BookingSlotPicker({
             })}
           </ScrollView>
         </View>
+        ) : null}
 
         {calendarOpen ? (
           <View
