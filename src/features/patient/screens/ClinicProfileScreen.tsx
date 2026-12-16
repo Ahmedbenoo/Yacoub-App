@@ -329,16 +329,20 @@ export function ClinicProfileScreen() {
           </View>
         ) : null}
 
-        <Text variant="titleSm">{doctorsLabel}</Text>
-        {doctorsLoading ? <Spinner /> : null}
-        {doctorsError ? (
-          <ErrorState message={t('search.error')} onRetry={() => refetchDoctors()} retryLabel={tc('retry')} />
-        ) : null}
-        <View className="gap-3">
-          {doctors.map((doctor) => (
-            <DoctorCard key={doctor.id} doctor={doctor} href={getPatientDoctorHref(doctor.id)} />
-          ))}
-        </View>
+        {facilityKind === 'lab' ? null : (
+          <>
+            <Text variant="titleSm">{doctorsLabel}</Text>
+            {doctorsLoading ? <Spinner /> : null}
+            {doctorsError ? (
+              <ErrorState message={t('search.error')} onRetry={() => refetchDoctors()} retryLabel={tc('retry')} />
+            ) : null}
+            <View className="gap-3">
+              {doctors.map((doctor) => (
+                <DoctorCard key={doctor.id} doctor={doctor} href={getPatientDoctorHref(doctor.id)} />
+              ))}
+            </View>
+          </>
+        )}
       </View>
     </Screen>
   );
