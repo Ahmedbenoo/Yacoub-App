@@ -9,7 +9,6 @@ import { useBookAppointmentMutation } from '@/features/appointments/hooks/useApp
 import { BookingAuthCard } from '@/features/auth/components/BookingAuthCard';
 import { BookingSlotPicker } from '@/features/patient/components/BookingSlotPicker';
 import { BookingStepper } from '@/features/patient/components/BookingStepper';
-import { ClinicVisitPlaceCard } from '@/features/patient/components/ClinicVisitPlaceCard';
 import { useClinicDetailQuery } from '@/features/catalog/clinics/hooks/useClinicsQueries';
 import { useDoctorAvailabilityQuery, useDoctorDetailQuery } from '@/features/catalog/doctors/hooks/useDoctorsQueries';
 import { getClinicName } from '@/features/clinic/lib/formatters';
@@ -298,9 +297,6 @@ export function BookAppointmentScreen() {
 
         {step === 3 ? (
           <>
-            {facilityKind ? null : (
-              <ClinicVisitPlaceCard clinicId={doctor.clinicId} branchLabel={doctor.branchName} />
-            )}
             <Card className="gap-3">
               <FormSelect
                 control={control}
