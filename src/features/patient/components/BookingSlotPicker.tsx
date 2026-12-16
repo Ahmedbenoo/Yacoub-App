@@ -98,8 +98,9 @@ export function BookingSlotPicker({
   const { isRtl, backIconName, forwardIconName, rowStyle } = useLayoutDirection();
   const days = useMemo(() => groupBookingSlotsByDay(slots), [slots]);
   const availableKeys = useMemo(() => new Set(days.map((day) => day.key)), [days]);
-  const [activeDay, setActiveDay] = useState(dayKey || days[0]?.key || '');
-  const [calendarOpen, setCalendarOpen] = useState(false);
+  const calendarFirst = dayCards === 'single';
+  const [activeDay, setActiveDay] = useState(dayKey || (calendarFirst ? '' : days[0]?.key || ''));
+  const [calendarOpen, setCalendarOpen] = useState(calendarFirst);
   const [visibleMonth, setVisibleMonth] = useState(() =>
     startOfMonth(dayKey ? parseDayKey(dayKey) : days[0] ? parseDayKey(days[0].key) : new Date()),
   );
@@ -119,8 +120,12 @@ export function BookingSlotPicker({
       setActiveDay(dayKey);
       return;
     }
+    if (calendarFirst) {
+      setActiveDay((current) => (current && (current < firstKey || current > lastKey) ? '' : current));
+      return;
+    }
     setActiveDay((current) => (!current || current < firstKey || current > lastKey ? firstKey : current));
-  }, [dayKey, days]);
+  }, [calendarFirst, dayKey, days]);
 
   useEffect(() => {
     if (activeDay) onDayChange?.(activeDay);
@@ -166,7 +171,7 @@ export function BookingSlotPicker({
     if (!hasSlots) return;
     setActiveDay(key);
     setVisibleMonth(startOfMonth(parseDayKey(key)));
-    setCalendarOpen(false);
+    if (!calendarFirst) setCalendarOpen(false);
   };
 
   const handleSelectTime = (scheduledAt: string, available: boolean) => {
@@ -186,54 +191,35 @@ export function BookingSlotPicker({
             <Text variant="label" muted>
               {t('booking.pickDay')}
             </Text>
-            {activeDay ? (
+            {activeDay && !calendarFirst ? (
               <Text variant="caption" className="text-primary-700 dark:text-primary-300">
                 {new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(parseDayKey(activeDay))}
               </Text>
             ) : null}
           </View>
-          <Pressable
-            testID="booking-calendar-toggle"
-            accessibilityRole="button"
-            accessibilityLabel={t('booking.openCalendar')}
-            onPress={handleToggleCalendar}
-            className={cn(
-              'h-9 flex-row items-center gap-1.5 rounded-full px-3',
-              calendarOpen
-                ? 'bg-primary-600'
-                : themeBg(isDark, 'bg-primary-50', 'bg-slate-800'),
-            )}
-          >
-            <Icon name="calendar" size={16} color={calendarOpen ? '#FFFFFF' : '#0D9488'} />
-            <Text
-              variant="caption"
-              className={calendarOpen ? 'text-white' : 'text-primary-700 dark:text-primary-300'}
+          {calendarFirst ? null : (
+            <Pressable
+              testID="booking-calendar-toggle"
+              accessibilityRole="button"
+              accessibilityLabel={t('booking.openCalendar')}
+              onPress={handleToggleCalendar}
+              className={cn(
+                'h-9 flex-row items-center gap-1.5 rounded-full px-3',
+                calendarOpen
+                  ? 'bg-primary-600'
+                  : themeBg(isDark, 'bg-primary-50', 'bg-slate-800'),
+              )}
             >
-              {calendarOpen ? t('booking.changeDate') : t('booking.openCalendar')}
-            </Text>
-          </Pressable>
+              <Icon name="calendar" size={16} color={calendarOpen ? '#FFFFFF' : '#0D9488'} />
+              <Text
+                variant="caption"
+                className={calendarOpen ? 'text-white' : 'text-primary-700 dark:text-primary-300'}
+              >
+                {calendarOpen ? t('booking.changeDate') : t('booking.openCalendar')}
+              </Text>
+            </Pressable>
+          )}
         </View>
-
-        {dayCards === 'single' && activeDay ? (
-          <View
-            testID="booking-selected-day-card"
-            className="items-center rounded-2xl bg-primary-600 px-4 py-5"
-          >
-            <Text variant="label" className="text-center text-white">
-              {dayChipCaption(parseDayKey(activeDay), locale, t('booking.today'), t('booking.tomorrow'))}
-            </Text>
-            <Text
-              variant="titleSm"
-              className="text-center text-white"
-              style={{ fontSize: 32, lineHeight: 38 }}
-            >
-              {parseDayKey(activeDay).getDate()}
-            </Text>
-            <Text variant="caption" className="text-center text-white/90">
-              {new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(parseDayKey(activeDay))}
-            </Text>
-          </View>
-        ) : null}
 
         {dayCards === 'strip' ? (
         <View className="overflow-hidden" onLayout={(event) => setStripWidth(event.nativeEvent.layout.width)}>
@@ -286,7 +272,7 @@ export function BookingSlotPicker({
         </View>
         ) : null}
 
-        {calendarOpen ? (
+        {calendarOpen || calendarFirst ? (
           <View
             className={cn(
               'rounded-2xl border p-2',
