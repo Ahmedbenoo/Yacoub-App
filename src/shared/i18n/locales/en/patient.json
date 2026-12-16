@@ -201,6 +201,9 @@
     "reasonPlaceholder": "Select a reason",
     "notes": "Additional notes (optional)",
     "confirm": "Confirm booking",
+    "stepDay": "Day",
+    "stepTime": "Time",
+    "stepDetails": "Details",
     "visitReasons": {
       "checkup": "Checkup",
       "followUp": "Follow-up",

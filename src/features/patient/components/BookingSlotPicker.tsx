@@ -20,6 +20,9 @@ interface BookingSlotPickerProps {
   slots: BookingSlot[];
   selectedSlot: string | null;
   onSelect: (scheduledAt: string) => void;
+  mode?: 'all' | 'day' | 'time';
+  dayKey?: string;
+  onDayChange?: (dayKey: string) => void;
 }
 
 function parseDayKey(key: string): Date {
@@ -77,17 +80,24 @@ function dayChipCaption(date: Date, locale: string, todayLabel: string, tomorrow
   return new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(date);
 }
 
-export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlotPickerProps) {
+export function BookingSlotPicker({
+  slots,
+  selectedSlot,
+  onSelect,
+  mode = 'all',
+  dayKey,
+  onDayChange,
+}: BookingSlotPickerProps) {
   const { t } = useTranslation('patient');
   const locale = useLocaleStore((s) => s.locale);
   const isDark = useResolvedColorScheme() === 'dark';
   const { isRtl, backIconName, forwardIconName, rowStyle } = useLayoutDirection();
   const days = useMemo(() => groupBookingSlotsByDay(slots), [slots]);
   const availableKeys = useMemo(() => new Set(days.map((day) => day.key)), [days]);
-  const [activeDay, setActiveDay] = useState(days[0]?.key ?? '');
+  const [activeDay, setActiveDay] = useState(dayKey || days[0]?.key || '');
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [visibleMonth, setVisibleMonth] = useState(() =>
-    startOfMonth(days[0] ? parseDayKey(days[0].key) : new Date()),
+    startOfMonth(dayKey ? parseDayKey(dayKey) : days[0] ? parseDayKey(days[0].key) : new Date()),
   );
 
   useEffect(() => {
@@ -98,10 +108,18 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
 
     const firstKey = days[0].key;
     const lastKey = days[days.length - 1].key;
+    if (dayKey && dayKey >= firstKey && dayKey <= lastKey) {
+      setActiveDay(dayKey);
+      return;
+    }
     if (!activeDay || activeDay < firstKey || activeDay > lastKey) {
       setActiveDay(firstKey);
     }
-  }, [activeDay, days]);
+  }, [activeDay, dayKey, days]);
+
+  useEffect(() => {
+    if (activeDay) onDayChange?.(activeDay);
+  }, [activeDay, onDayChange]);
 
   useEffect(() => {
     if (!selectedSlot) return;
@@ -151,8 +169,12 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
     onSelect(scheduledAt);
   };
 
+  const showDay = mode !== 'time';
+  const showTime = mode !== 'day';
+
   return (
     <View className="gap-4">
+      {showDay ? (
       <View className="gap-2.5">
         <View className="flex-row items-center justify-between">
           <Text variant="label" muted>
@@ -317,7 +339,9 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
           </View>
         ) : null}
       </View>
+      ) : null}
 
+      {showTime ? (
       <View className="gap-2.5">
         <View className="flex-row items-center justify-between">
           <Text variant="label" muted>
@@ -378,6 +402,7 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelect }: BookingSlot
           </Text>
         )}
       </View>
+      ) : null}
     </View>
   );
 }

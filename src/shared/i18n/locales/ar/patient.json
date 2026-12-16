@@ -201,6 +201,9 @@
     "reasonPlaceholder": "اختار سبب الزيارة",
     "notes": "ملاحظات إضافية (اختياري)",
     "confirm": "تأكيد الحجز",
+    "stepDay": "اليوم",
+    "stepTime": "الساعة",
+    "stepDetails": "التفاصيل",
     "visitReasons": {
       "checkup": "كشف دوري",
       "followUp": "متابعة",
