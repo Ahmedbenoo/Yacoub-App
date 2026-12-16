@@ -24,6 +24,7 @@ import { Spinner } from '@/shared/components/feedback/Spinner';
 import { Icon, type AppIconName } from '@/shared/components/ui/Icon';
 import { Text } from '@/shared/components/ui/Text';
 import { Button } from '@/shared/components/ui/Button';
+import { usePushOnce } from '@/shared/navigation/push-once';
 import { getPatientDoctorBookHref, getPatientDoctorHref, useRouteIdParam } from '@/shared/navigation/routes';
 import { useLocaleStore } from '@/shared/stores';
 import { facilityBookingKind } from '@/shared/catalog/clinic-specialties';
@@ -112,6 +113,7 @@ export function ClinicProfileScreen() {
   const insets = useSafeAreaInsets();
   const { isRtl, backIconName } = useLayoutDirection();
   const backOnStartEdge = nativeLayoutMatchesLocale(isRtl) || !isRtl;
+  const pushOnce = usePushOnce();
 
   const { data: clinic, isLoading, isError, refetch } = useClinicDetailQuery(id ?? '');
   const {
@@ -300,7 +302,7 @@ export function ClinicProfileScreen() {
         {facilityKind && facilityDoctorId ? (
           <Button
             title={facilityKind === 'lab' ? t('clinicProfile.bookLab') : t('clinicProfile.bookRadiology')}
-            onPress={() => router.push(getPatientDoctorBookHref(facilityDoctorId))}
+            onPress={() => pushOnce(getPatientDoctorBookHref(facilityDoctorId))}
             fullWidth
             size="lg"
           />

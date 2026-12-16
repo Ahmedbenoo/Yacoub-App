@@ -1,5 +1,4 @@
 import { View } from 'react-native';
-import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { getBranchByName } from '@/features/admin/lib/branches';
@@ -13,12 +12,14 @@ import { Button } from '@/shared/components/ui/Button';
 import { ErrorState } from '@/shared/components/feedback/ErrorState';
 import { Spinner } from '@/shared/components/feedback/Spinner';
 import { facilityBookingKind } from '@/shared/catalog/clinic-specialties';
+import { usePushOnce } from '@/shared/navigation/push-once';
 import { getPatientDoctorBookHref, useRouteIdParam } from '@/shared/navigation/routes';
 
 export function DoctorProfileScreen() {
   const id = useRouteIdParam();
   const { t } = useTranslation('patient');
   const { t: tAdmin } = useTranslation('admin');
+  const pushOnce = usePushOnce();
 
   const { data: doctor, isLoading, isError, refetch } = useDoctorDetailQuery(id ?? '');
 
@@ -61,7 +62,7 @@ export function DoctorProfileScreen() {
         <Button
           title={bookTitle}
           testID="patient-book-appointment"
-          onPress={() => router.push(getPatientDoctorBookHref(doctor.id))}
+          onPress={() => pushOnce(getPatientDoctorBookHref(doctor.id))}
           fullWidth
           size="lg"
         />

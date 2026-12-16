@@ -1,5 +1,7 @@
 import { Pressable, type PressableProps } from 'react-native';
-import { router, type Href } from 'expo-router';
+import { type Href } from 'expo-router';
+
+import { usePushOnce } from '@/shared/navigation/push-once';
 
 interface HrefPressableProps extends Omit<PressableProps, 'onPress'> {
   href?: Href;
@@ -14,6 +16,7 @@ export function HrefPressable({
   ...props
 }: HrefPressableProps) {
   const interactive = Boolean(href || onPress);
+  const pushOnce = usePushOnce();
 
   return (
     <Pressable
@@ -23,7 +26,7 @@ export function HrefPressable({
       onPress={(event) => {
         onPress?.(event);
         if (href) {
-          router.push(href);
+          pushOnce(href);
         }
       }}
     />
