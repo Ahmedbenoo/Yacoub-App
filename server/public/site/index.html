@@ -55,7 +55,12 @@
         gap: 16px;
         min-height: 76px;
       }
-      .brand img { height: 48px; width: auto; }
+      .brand img {
+        width: 180px;
+        height: 60px;
+        object-fit: cover;
+        object-position: center;
+      }
       .nav-links { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
       .nav-links a {
         padding: 8px 12px;
@@ -294,10 +299,13 @@
       .loader-logo {
         position: relative;
         z-index: 1;
-        width: 118px;
+        width: 168px;
+        height: 56px;
+        object-fit: cover;
+        object-position: center;
         background: #fff;
         border-radius: 22px;
-        padding: 10px 12px;
+        padding: 8px 10px;
         box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
         animation: loader-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
       }
@@ -363,7 +371,7 @@
           <svg class="loader-ecg" viewBox="0 0 120 120" aria-hidden="true">
             <path d="M8 64 H28 L36 64 L44 28 L54 92 L64 52 L70 64 H112" />
           </svg>
-          <img class="loader-logo" src="/site/logo-munjiz.png" alt="منجز طبي" />
+          <img class="loader-logo" src="/site/logo-munjiz.png?v=2" alt="منجز طبي" />
         </div>
         <div class="loader-word">MUNJIZ TEBI</div>
         <div class="loader-bar" aria-hidden="true"><i></i></div>
@@ -371,7 +379,7 @@
     </div>
     <nav>
       <div class="wrap nav-inner">
-        <a class="brand" href="#top"><img src="/site/logo-munjiz.png" alt="منجز طبي" /></a>
+        <a class="brand" href="#top"><img src="/site/logo-munjiz.png?v=2" alt="منجز طبي" /></a>
         <div class="nav-links">
           <a href="#services">الخدمات</a>
           <a href="#clinics">للعيادات</a>
@@ -399,7 +407,7 @@
       </div>
       <aside class="phone" aria-hidden="true">
         <div class="phone-screen">
-          <div class="app-top"><img src="/site/logo-munjiz.png" alt="" style="height:28px" /><span class="dot"></span></div>
+          <div class="app-top"><img src="/site/logo-munjiz.png?v=2" alt="" style="width:84px;height:28px;object-fit:cover;object-position:center" /><span class="dot"></span></div>
           <div class="search">دور على دكتور أو تخصص...</div>
           <div class="chip-row"><span class="chip">باطنة</span><span class="chip">نساء</span><span class="chip">تمريض</span></div>
           <div class="card-mini"><div><strong>د. أحمد فتحي</strong><small>باطنة · المواعيد ظاهرة</small></div><span class="pill">احجز</span></div>
@@ -467,7 +475,7 @@
 
     <footer>
       <div class="wrap foot">
-        <img src="/site/logo-munjiz.png" alt="منجز طبي" style="height:36px" />
+        <img src="/site/logo-munjiz.png?v=2" alt="منجز طبي" style="width:120px;height:40px;object-fit:cover;object-position:center" />
         <span>منجز طبي — نظام إدارة العيادات، حجز الأطباء، والتمريض المنزلي.</span>
       </div>
     </footer>
