@@ -17,9 +17,9 @@
         --bg: #f3fbf9;
         --ink: #042f2e;
         --muted: #3f6b68;
-        --line: #b7ebe3;
-        --teal: #0f766e;
-        --teal-2: #14b8a6;
+        --line: #8ec4c9;
+        --teal: #106870;
+        --teal-2: #1a8f99;
         --deep: #023c37;
         --card: rgba(255, 255, 255, 0.82);
         --gold: #b45309;
@@ -46,7 +46,7 @@
         z-index: 20;
         backdrop-filter: blur(16px);
         background: rgba(243, 251, 249, 0.72);
-        border-bottom: 1px solid rgba(15, 118, 110, 0.08);
+        border-bottom: 1px solid rgba(16, 104, 112, 0.22);
       }
       .nav-inner {
         display: flex;
@@ -81,12 +81,12 @@
         cursor: pointer;
         font-family: inherit;
       }
-      .btn-primary { background: var(--deep); color: #fff; }
-      .btn-primary:hover { background: #012924; }
+      .btn-primary { background: var(--teal); color: #fff; }
+      .btn-primary:hover { background: #0c5960; }
       .btn-ghost {
         background: #fff;
-        color: var(--ink);
-        border: 1px solid var(--line);
+        color: var(--teal);
+        border: 1.5px solid var(--teal);
       }
       .hero {
         display: grid;
@@ -133,7 +133,7 @@
       .phone {
         width: min(320px, 100%);
         margin-inline-start: auto;
-        background: linear-gradient(180deg, #134e4a, #042f2e);
+        background: linear-gradient(180deg, #1a8f99, #106870);
         border-radius: 42px;
         padding: 14px;
         box-shadow: var(--shadow);
@@ -166,7 +166,7 @@
         padding: 12px 14px;
         color: var(--muted);
         margin-bottom: 14px;
-        border: 1px solid #d1fae5;
+        border: 1px solid var(--line);
       }
       .chip-row { display: flex; gap: 8px; margin-bottom: 14px; }
       .chip { background: #ccfbf1; color: var(--teal); border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 700; }
@@ -182,7 +182,7 @@
       }
       .card-mini strong { display: block; }
       .card-mini small { color: var(--muted); }
-      .pill { background: var(--deep); color: #fff; border-radius: 999px; padding: 8px 12px; font-size: 12px; align-self: center; }
+      .pill { background: var(--teal); color: #fff; border-radius: 999px; padding: 8px 12px; font-size: 12px; align-self: center; }
       section { padding: 28px 0 64px; }
       .section-title { font-size: 32px; margin: 0 0 8px; }
       .section-sub { color: var(--muted); margin: 0 0 28px; }
@@ -468,7 +468,7 @@
         </div>
         <div class="hero-actions">
           <a class="btn btn-ghost" href="https://wa.me/201092313486" target="_blank" rel="noreferrer">واتساب منجز طبي</a>
-          <a class="btn" style="background:#14b8a6;color:#042f2e" href="/ops">لوحة الإدارة</a>
+          <a class="btn btn-primary" href="/ops">لوحة الإدارة</a>
         </div>
       </div>
     </section>
