@@ -32,7 +32,7 @@
       button, input, select { font-family: inherit; }
       .shell {
         display: grid;
-        grid-template-columns: 200px minmax(0, 1fr);
+        grid-template-columns: 360px minmax(0, 1fr);
         grid-template-rows: auto 1fr;
         min-height: 100vh;
       }
@@ -51,18 +51,23 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 12px 14px 8px;
+        padding: 16px 12px 10px;
       }
       .brand img,
       .login-logo {
-        width: 100%;
-        max-width: 200px;
-        height: auto;
-        max-height: 52px;
-        object-fit: contain;
-        object-position: center;
         display: block;
-        margin: 0 auto 10px;
+        object-fit: cover;
+        object-position: center;
+      }
+      .brand img {
+        width: 320px;
+        height: 112px;
+        margin: 0 auto;
+      }
+      .login-logo {
+        width: 168px;
+        height: 72px;
+        margin: 0 auto 14px;
       }
       header {
         grid-column: 2;
