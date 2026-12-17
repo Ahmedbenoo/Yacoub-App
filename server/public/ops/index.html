@@ -721,7 +721,7 @@
         document.getElementById('login').classList.add('hidden');
         document.getElementById('app').classList.remove('hidden');
         document.getElementById('who').textContent = me
-          ? `${me.firstName} ${me.lastName} — ${roleLabel[me.role] || ''} — ${me.phone || ''}`
+          ? `${me.firstName} ${me.lastName} — ${roleLabel[me.role] || ''}`
           : '';
         document.getElementById('tabs').innerHTML = tabs
           .map(([id, label, icon]) => `<button type="button" data-tab="${id}" class="${id === tab ? 'active' : ''}" title="${label}">${icon}<span class="tab-label">${label}</span></button>`)
