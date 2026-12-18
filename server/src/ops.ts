@@ -87,6 +87,24 @@ export async function ensurePlatformAdmin(): Promise<void> {
   for (const staffPhone of staff) {
     await markPlatformRole(staffPhone, 'admin');
   }
+
+  const keep = [phone, ...staff]
+    .map((item) => item.replace(/\D/g, '').slice(-10))
+    .filter(Boolean);
+  if (keep.length === 0) return;
+  const admins = await db.query<{ id: string; phone: string | null }>(
+    `SELECT id, phone FROM users
+     WHERE COALESCE(is_platform_admin, false) = true
+        OR platform_role IN ('super_admin', 'admin')`,
+  );
+  for (const row of admins.rows) {
+    const last10 = (row.phone ?? '').replace(/\D/g, '').slice(-10);
+    if (last10 && keep.includes(last10)) continue;
+    await db.query(
+      `UPDATE users SET is_platform_admin = false, platform_role = NULL, updated_at = now() WHERE id = $1`,
+      [row.id],
+    );
+  }
 }
 
 function weekChange(current: number, previous: number) {
