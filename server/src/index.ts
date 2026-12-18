@@ -9,7 +9,7 @@ import express from 'express';
 import { z } from 'zod';
 
 import { getClinic, listClinicsForUser, searchClinics, updateClinic, deactivateClinic, addOwnerClinic, approveClinic, listPendingClinics, listClinicCities, ensureClinicPhotos, syncAllOwnerPlaceKinds } from './clinics.js';
-import { migrate } from './db.js';
+import { migrate, seedDemo } from './db.js';
 import { seedDemoClinics, seedDemoLabsAndRadiology } from './demo-clinics.js';
 import {
   callNextAppointment,
@@ -2596,19 +2596,25 @@ app.listen(port, () => {
 });
 
 try {
-  console.log('Seeding demo clinics…');
-  await seedDemoClinics();
-  await seedDemoLabsAndRadiology();
+  if (seedDemo) {
+    console.log('Seeding demo clinics…');
+    await seedDemoClinics();
+    await seedDemoLabsAndRadiology();
+    console.log('Demo clinics ready');
+  } else {
+    console.log('Demo seed skipped');
+  }
   await ensureClinicPhotos();
   await syncAllOwnerPlaceKinds();
-  console.log('Demo clinics ready');
 } catch (error) {
   console.error('Demo seed failed', error);
 }
 
-try {
-  await ensureStaffDemoLogins();
-  console.log('Staff demo logins ready');
-} catch (error) {
-  console.error('Staff demo logins failed', error);
+if (seedDemo) {
+  try {
+    await ensureStaffDemoLogins();
+    console.log('Staff demo logins ready');
+  } catch (error) {
+    console.error('Staff demo logins failed', error);
+  }
 }

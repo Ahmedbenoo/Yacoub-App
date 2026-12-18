@@ -14,9 +14,9 @@ services:
       - key: JWT_SECRET
         sync: false
       - key: SEED_DEMO
-        value: "true"
+        value: "false"
       - key: OPS_ADMIN_PHONE
-        value: "01092313496"
+        value: "01092313486"
       # Demo/staging only — change in Render dashboard before real production.
       - key: OPS_ADMIN_PASSWORD
-        value: "password123"
+        sync: false
